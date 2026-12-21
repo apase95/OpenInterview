@@ -16,3 +16,12 @@ node_modules/
 out/
 *.tsbuildinfo
 artifacts/ai/
+.terraform/
+*.tfstate*
+*.tfvars
+*.tfvars.json
+*.tfplan
+.terraformrc
+terraform.rc
+.terraform.d/
+.vercel/

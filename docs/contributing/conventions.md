@@ -11,8 +11,8 @@
 
 ## Điều kiện hợp nhất
 
-- Không đẩy trực tiếp vào `dev` hay `main`. Chỉ mở PR vào `main` để phát hành. Hợp nhất không tự động triển khai.
-- Cập nhật nhánh theo nhánh đích, xử lý xung đột và giải quyết mọi trao đổi. Cả `Web checks`, `Python checks`, `Docker checks` phải đạt trên phiên bản mới nhất.
+- Không đẩy trực tiếp vào `dev` hay `main`. Chỉ mở PR vào `main` để phát hành. Sau khi merge vào `main`, [workflow production](../deployment.md) chờ chủ dự án duyệt trước khi thay đổi hạ tầng.
+- Cập nhật nhánh theo nhánh đích, xử lý xung đột và giải quyết mọi trao đổi. Kiểm tra `Web checks`, `Python checks`, `Docker checks` và `Terraform checks` trên phiên bản mới nhất.
 - Cần một người khác có quyền ghi phê duyệt. Commit mới làm mất phê duyệt cũ; hãy yêu cầu xem lại. Quyền ngoại lệ của quản trị viên chỉ áp dụng cho phê duyệt, không bỏ qua PR hay CI.
 - Chỉ dùng **Squash and merge**. Không xóa `dev` hoặc `main`; bắt đầu việc tiếp theo từ `dev` đã cập nhật, không dùng lại nhánh cũ.
 

@@ -99,13 +99,16 @@ jobs:
     if: >-
       github.repository == 'apase95/OpenInterview' && github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.release))
-    environment: production
+    environment:
+      name: production
+      url: ${{ vars.APP_ORIGIN }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Reject a stale release or unconfirmed billing plans
         env:
           GH_TOKEN: ${{ github.token }}
@@ -197,15 +200,35 @@ jobs:
             curl -fsS --max-time 30 --retry 3 "$API/$path" >/dev/null
           done
           test "$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' "$API/auth/me")" = 401
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+          echo "[API ready]($API/ready) · [${GITHUB_SHA:0:8}]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Compare production frontend with the tested commit
+        id: web
         if: vars.RUNTIME_READY == 'true'
+        env:
+          WEB: ${{ vars.APP_ORIGIN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_TEAM_ID }}
+          VERCEL_PROJECT_ID: ${{ steps.infra.outputs.vercel_project_id }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_API_TOKEN }}
+        shell: bash
+        run: |
+          live=$(bash scripts/vercel_revision.sh)
+          expected=$GITHUB_SHA
+          if [[ -n "$live" && "$GITHUB_EVENT_NAME" == push ]] &&
+             git diff --quiet "$live" "$GITHUB_SHA" -- . ':!docs/' ':!README.md' ':!.github/' ':!scripts/'; then
+            echo "Web unchanged; retaining $live"
+            expected=$live
+          fi
+          echo "expected=$expected" >> "$GITHUB_OUTPUT"
+          echo "[Website]($WEB) · previous production: ${live:-none} · target: $expected" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.web.outputs.expected == github.sha
         with:
           node-version: '24.12.0'
       - name: Install pinned Vercel CLI
-        if: vars.RUNTIME_READY == 'true'
+        if: steps.web.outputs.expected == github.sha
         run: npm install --global vercel@69.6.1
       - name: Build and deploy Next.js
-        if: vars.RUNTIME_READY == 'true'
+        if: steps.web.outputs.expected == github.sha
         env:
           VERCEL_ORG_ID: ${{ vars.VERCEL_TEAM_ID }}
           VERCEL_PROJECT_ID: ${{ steps.infra.outputs.vercel_project_id }}
@@ -216,16 +239,29 @@ jobs:
         run: |
           vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
           vercel build --prod --token="$VERCEL_TOKEN"
-          vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+          vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN" || {
+            echo '::error::Vercel rejected deployment. For TEAM_ACCESS_REQUIRED see docs/deployment.md. Check the public alias before retrying.'
+            exit 1
+          }
       - name: Verify public Vercel alias and auth proxy
         if: vars.RUNTIME_READY == 'true'
         env:
           WEB: ${{ vars.APP_ORIGIN }}
+          EXPECTED: ${{ steps.web.outputs.expected }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_TEAM_ID }}
+          VERCEL_PROJECT_ID: ${{ steps.infra.outputs.vercel_project_id }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_API_TOKEN }}
         shell: bash
         run: |
+          for attempt in {1..6}; do
+            live=$(bash scripts/vercel_revision.sh)
+            [[ "$live" == "$EXPECTED" ]] && break
+            sleep 5
+          done
+          [[ -n "$live" && "$live" == "$EXPECTED" ]] || { echo '::error::Unexpected web revision'; exit 1; }
           # Vercel may report Ready before its alias stops returning 404.
           status=$(curl -fsS --max-time 30 --retry 6 --retry-all-errors --retry-delay 5 -o /dev/null -w '%{http_code}' "$WEB/login")
           [[ "$status" == 200 ]] || { echo "::error::Expected /login to return 200, got $status"; exit 1; }
           status=$(curl -sS --max-time 30 --retry 3 -o /dev/null -w '%{http_code}' "$WEB/api/auth/me")
           [[ "$status" == 401 ]] || { echo "::error::Expected anonymous /api/auth/me to return 401, got $status"; exit 1; }
-          echo "Released $GITHUB_SHA to $WEB" >> "$GITHUB_STEP_SUMMARY"
+          echo "[Live frontend]($WEB) · [${live:0:8}]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$live) · [Login]($WEB/login)" >> "$GITHUB_STEP_SUMMARY"

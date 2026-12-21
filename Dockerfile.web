@@ -9,6 +9,7 @@ ENV NEXT_TELEMETRY_DISABLED=1 API_BACKEND_URL=${API_BACKEND_URL}
 COPY tsconfig.json next-env.d.ts next.config.mjs postcss.config.mjs ./
 COPY proxy.ts ./
 COPY lib ./lib
+COPY fixtures/synthetic/v1.json ./fixtures/synthetic/v1.json
 COPY app ./app
 COPY public/images/logo.svg public/images/logo-light.svg public/images/robot.svg ./public/images/
 RUN npm run build

@@ -133,6 +133,7 @@ def main():
         # Copy only named sources and dependencies, never the root dotenv or full tree.
         for filename in ('package.json', 'package-lock.json', 'tsconfig.json', 'next-env.d.ts',
                          'app/layout.tsx', 'app/page.tsx', 'app/globals.css', 'app/theme.css', 'proxy.ts',
+                         'fixtures/synthetic/v1.json',
                          'postcss.config.mjs', 'next.config.mjs',
                          'public/images/logo.svg', 'public/images/logo-light.svg', 'public/images/robot.svg'):
             target = web / filename

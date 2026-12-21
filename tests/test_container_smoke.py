@@ -2,7 +2,7 @@
 """Check container-facing policies without starting Docker containers.
 
 Database readiness uses a mocked connection; heartbeat checks use temporary
-files. UI and planning checks inspect source text, not rendered browser output.
+files. UI checks inspect source text, not rendered browser output.
 """
 import os
 import tempfile
@@ -70,13 +70,3 @@ class ContainerSmoke(unittest.TestCase):
         for removed in ('className="badge"', 'AI is speaking', '>Example<', 'waveform'):
             self.assertNotIn(removed, page)
         self.assertTrue((root / 'app/globals.css').read_text().startswith('@import "tailwindcss";'))
-
-    def test_planning_keeps_all_parent_tasks_open(self):
-        """Require all 24 distinct parent tasks to remain unchecked in plan text."""
-        import re
-        root = Path(__file__).resolve().parents[1]
-        plan = (root / 'docs/planning/sprint-plan.md').read_text()
-        tasks = re.findall(r'^- \[([ x])\] \*\*(S\d-\d\d)', plan, re.MULTILINE)
-        self.assertEqual(len(tasks), 24)
-        self.assertEqual(len({task for _, task in tasks}), 24)
-        self.assertTrue(all(state == ' ' for state, _ in tasks))

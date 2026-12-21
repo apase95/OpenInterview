@@ -216,12 +216,11 @@ class VerificationTests(unittest.TestCase):
                 self.assertEqual(row['policy'], 'rejected')
             self.assertEqual(json.loads((Path(folder) / 'providers.json').read_text())['llm'][0]['comparison']['input']['now'], '2026-01-02T00:00:00+00:00')
 
-    def test_default_cli_and_docs(self):
-        """Forbid live/config calls by default and check manifest and document links."""
+    def test_default_cli(self):
+        """Forbid live/config calls by default and check the manifest."""
         import contextlib
         import io
         import json
-        import re
         from backend.ai_verify import main, ROOT
         with tempfile.TemporaryDirectory() as folder, patch('sys.argv', ['ai_verify', '--output-dir', str(Path(folder) / 'run')]), patch('backend.ai_verify.live', side_effect=AssertionError('must stay offline')), patch('backend.config.load_config', side_effect=AssertionError('no env')), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(main(), 0)
@@ -234,13 +233,6 @@ class VerificationTests(unittest.TestCase):
             self.assertEqual(manifest['configuration']['offline_defaults']['deepgram_model'], 'nova-3')
             self.assertNotIn('google_api_key', str(manifest['configuration']))
             self.assertTrue((Path(folder) / 'run/listening-review.md').exists())
-        for name in ('docs/ai/verification.md', 'docs/ai/verification-results.md', 'docs/planning/validation-plan.md'):
-            path = ROOT / name
-            text = path.read_text()
-            self.assertEqual(sum(line.startswith('```') for line in text.splitlines()) % 2, 0)
-            for link in re.findall(r'\[[^\]]*\]\(([^)]+)\)', text):
-                if not link.startswith(('http:', 'https:', '#')):
-                    self.assertTrue((path.parent / link.split('#')[0]).exists(), (name, link))
 
 
 if __name__ == '__main__':

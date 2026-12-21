@@ -143,6 +143,8 @@ class RecordingTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((capture.path / 'output.pcm').read_bytes(), bytes(frame.data) * 60)
                 rows = [json.loads(s) for s in (capture.path / 'events.jsonl').read_text().splitlines()]
                 chunks = [r for r in rows if r['kind'] == 'audio' and r['track'] == 'output']
+                self.assertEqual(capture.manifest['limits']['frame_bytes'], 262144)
+                self.assertEqual(capture.frame_count, 60 + len(chunks))
                 self.assertEqual([r['bytes'] for r in chunks], [262144, 25856])
                 self.assertEqual(chunks[1]['offset_bytes'], 262144)
                 self.assertAlmostEqual(chunks[1]['t'] - chunks[0]['t'], 131072 / 24000)

@@ -1,13 +1,14 @@
 # %%
 """Opt-in live provider probes using environment settings and dotenv fallback.
 
-Running this file makes real network requests and generation may cost money.
+Run with python -m tests.provider_smoke. Real requests may cost money.
 Reports status, counts and timing rather than credentials or response bodies.
 These four narrow checks do not validate a voice pipeline, STT or browser audio.
 Client contexts are closed where shown; this is not a disposable service sandbox.
 """
 import asyncio
 import os
+from pathlib import Path
 import sys
 import time
 
@@ -162,9 +163,9 @@ async def test_elevenlabs() -> bool:
 async def main():
     """Load settings and run each live check with a separate bounded timeout."""
     from dotenv import load_dotenv
-    load_dotenv()
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
     print(f"{BOLD}======================================================{RESET}")
-    print(f"{CYAN}{BOLD}  OPENINTERVIEW — SPRINT 1 SMOKE TEST SUITE  {RESET}")
+    print(f"{CYAN}{BOLD}  OPENINTERVIEW — PROVIDER SMOKE TEST  {RESET}")
     print(f"{BOLD}======================================================{RESET}")
     print("Đang nạp cấu hình từ .env...")
 

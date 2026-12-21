@@ -29,6 +29,8 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 
+from backend.database import connection_params
+
 ISSUER = 'https://accounts.google.com'
 DISCOVERY = ISSUER + '/.well-known/openid-configuration'
 AUTHORIZE = ISSUER + '/o/oauth2/v2/auth'
@@ -119,12 +121,7 @@ def return_path(value):
 # %%
 # Open a timeout-bounded connection without provisioning a database or user.
 def connect():
-    names = ('DATABASE_HOST', 'DATABASE_PORT', 'DATABASE_NAME', 'DATABASE_USER', 'DATABASE_PASSWORD')
-    if any(not os.getenv(n) for n in names):
-        raise ValueError('Set all DATABASE_* fields, then run python -m backend.auth migrate')
-    return psycopg.connect(host=os.environ[names[0]], port=os.environ[names[1]],
-                          dbname=os.environ[names[2]], user=os.environ[names[3]],
-                          password=os.environ[names[4]], connect_timeout=3,
+    return psycopg.connect(**connection_params(), connect_timeout=3,
                           options='-c search_path=public -c statement_timeout=3000 -c lock_timeout=3000',
                           row_factory=dict_row)
 

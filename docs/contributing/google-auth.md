@@ -1,130 +1,36 @@
-# Google sign-in: backend-owned OIDC
+# Đăng nhập Google
 
-Sign-up and sign-in use the same Google authorization-code flow. The identity
-key is `(https://accounts.google.com, sub)`, never email. All new accounts are
-`candidate`. This does not grant tenant, room, HR or operator access. Account-bound
-preparation routes and confirmed grants are described in [web routing](../architecture/web-routing.md).
-`/v1/me` is not implemented; the old `/demo/*` capability API is removed.
+- Đăng ký và đăng nhập dùng chung luồng OIDC do máy chủ xử lý. Danh tính dựa trên `issuer` và `sub`, không gộp tài khoản theo email.
+- Tài khoản mới có vai trò `candidate`, không tự có quyền vào phòng, tổ chức hay khu vực quản trị. Xem [quyền theo phòng và chiến dịch](../architecture/web-routing.md).
 
-## Local setup (run yourself, no provider call during tests)
+## Cấu hình trên máy
 
-Install: `uv pip install --python .venv/bin/python -r backend/requirements-test.txt`.
-Set these privately in an explicitly selected env file or export them:
+- Làm theo [hướng dẫn phát triển](development.md) để cài web, kích hoạt `.venv`, cài thư viện Python và tạo `.env`. Không cần khóa AI hay worker.
+- Trong Google Console, tạo OAuth Client loại **Web application**, chọn **External → Testing**, thêm người thử và dùng các phạm vi `openid email profile`.
+- Đăng ký chính xác `http://127.0.0.1:8000/auth/google/callback` và đặt cùng giá trị cho `GOOGLE_OAUTH_REDIRECT_URI` trong `.env`.
+- Đặt `APP_ENV=development`, `APP_ORIGIN=http://127.0.0.1:3000`. Dùng nhất quán `127.0.0.1`, không đổi sang `localhost` giữa luồng.
+- Điền `GOOGLE_OAUTH_CLIENT_ID` và `GOOGLE_OAUTH_CLIENT_SECRET` của ứng dụng web, không dùng `GOOGLE_API_KEY` của Gemini.
+- Tạo `AUTH_SESSION_SECRET` độc lập bằng bộ sinh an toàn (ít nhất 32 byte ngẫu nhiên, chuỗi dài tối thiểu 32 ký tự). Đổi khóa sẽ vô hiệu hóa mọi phiên và yêu cầu đăng nhập đang chờ.
+- Tạo cơ sở dữ liệu (CSDL) PostgreSQL và tài khoản không có `SUPERUSER`, `CREATEDB`, `CREATEROLE`. Cấp quyền `CREATE` trên lược đồ `public` khi cập nhật và quyền truy cập bảng khi chạy.
+- Trong `.env`, điền `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER`, `DATABASE_PASSWORD`. PostgreSQL của Compose không mở cổng cho ứng dụng trên máy.
 
-```
-APP_ENV=development
-APP_ORIGIN=http://127.0.0.1:3000
-GOOGLE_OAUTH_REDIRECT_URI=http://127.0.0.1:8000/auth/google/callback
-GOOGLE_OAUTH_CLIENT_ID=<Google Web client ID>
-GOOGLE_OAUTH_CLIENT_SECRET=<Google Web client secret>
-AUTH_SESSION_SECRET=<independent random secret, at least 32 characters>
-AUTH_SESSION_TTL=28800
-DATABASE_HOST=127.0.0.1
-DATABASE_PORT=5432
-DATABASE_NAME=openinterview_dev
-DATABASE_USER=<non-admin app user>
-DATABASE_PASSWORD=<private app password>
-```
+## Khởi động và kiểm tra
 
-Generate the session secret with a secure password generator (32 random bytes
-or more). Length is checked; entropy cannot be measured. This is not the Gemini
-`GOOGLE_API_KEY`. Never put these secrets in `NEXT_PUBLIC_*` variables.
-Register exactly `http://127.0.0.1:8000/auth/google/callback` in Google Console,
-use Web client / External Testing / test-user access, scopes `openid email profile`.
-Use `127.0.0.1` consistently, not mixed with `localhost`.
+- Cập nhật lược đồ xác thực: `python -m backend.auth migrate --env-file .env`. Có thể chạy lại; lệnh dừng nếu phát hiện tệp SQL đã áp dụng bị sửa.
+- `python -m backend.auth check --env-file .env` kiểm tra cấu hình, kết nối và lược đồ, không liên hệ Google.
+- `npm run test:auth` tự chạy bước kiểm tra rồi mở API và web cô lập, không tạo CSDL hay tự cập nhật lược đồ. Chế độ giọng nói bị tắt.
+- Mở http://127.0.0.1:3000/login hoặc `/signup`, nhấn **Continue with Google**, kiểm tra chuyển hướng và đăng xuất. Dừng bằng Ctrl+C; chạy lại sau khi sửa giao diện.
+- Ngoại tuyến: `node --test tests/auth-ui.test.mjs` và `python -m unittest discover -s tests -p 'test_*auth*.py'`.
+- `python tests/verify_auth.py` dùng PostgreSQL riêng trong Docker để kiểm tra lưu trữ, thay thế phiên cũ, hết hạn và đăng xuất. Vẫn cần thử đăng nhập Google thật trên trình duyệt.
 
-Provision the database/app role separately. Auth never creates a DB/user, never
-runs on startup, and does not run/modify the old synthetic seed migration:
+## Phiên và bảo mật
 
-```
-.venv/bin/python -m backend.auth migrate --env-file .env
-.venv/bin/python -m backend.auth check --env-file .env
-.venv/bin/python -m uvicorn backend.api:app --env-file .env --host 127.0.0.1 --port 8000 --no-access-log
-```
-
-The commands above are for the operator to run, not tests. No env file is read
-at import. Explicit `--env-file` does not override existing environment values.
-All five DB fields are required. The role must be non-superuser, without
-CREATEDB/CREATEROLE, with CREATE permission on public for migration and normal
-table access for runtime. Migration uses an advisory lock, transaction,
-`auth_migrations` version/checksum, and is idempotent. Checksum drift refuses.
-Failures are sanitized with setup guidance; run `check` to diagnose missing
-schema/config before opening login. Health is liveness, not auth readiness.
-In production migration additionally requires `--confirm-production`.
-
-Production requires fixed HTTPS callback/frontend URLs with the same hostname
-and scheme, no wildcard, no Host/X-Forwarded-derived redirects. Use same-origin
-reverse proxy and keep query strings out of all proxy/server access logs.
-Backend filters Uvicorn auth query strings; do not enable HTTP wire/debug logs.
-The API Docker image includes auth and its migration. Compose does not forward
-auth secrets automatically: pass the listed auth variables explicitly to API
-only, plus existing DATABASE_* values; invoke migration/check in that container.
-
-## Exact frontend interface
-
-Next forwards browser `/api/*` calls to one server-owned backend origin, plus
-legacy `/auth/*` for registered callbacks. The sign-in action preserves canonical
-`/`, `/roles`, `/rooms/{id}`, `/sessions/{id}/interview`, `/hr` and `/admin`
-destinations. IDs are 3–80 ASCII letters/digits/underscore/hyphen; encodings,
-queries, fragments, backslashes and external origins fall back to `/`.
-
-* `GET /auth/google/start`: 303 Google redirect and 10-minute flow cookie, or
-  303 fixed `APP_ORIGIN/login?error=<enum>` on provider/DB failure.
-* `GET /auth/google/callback`: Google calls the configured backend URL. State,
-  browser binding, nonce, PKCE and signed OIDC claims are mandatory. Flow is
-  atomically consumed before exchange (also on cancellation). Success: 303 to
-  fixed origin plus stored allowlisted path and a fresh session cookie. Old
-  browser session row is invalidated in the same login transaction.
-* `GET /auth/me`: 200 `{ "user": { "id": "UUID", "email": "...",
-  "name": "optional or null", "role": "candidate", "grants": [] }, "csrf_token": "..." }`.
-  No picture or OAuth tokens. Confirmed non-revoked grants are loaded server-side. 401 `{"detail":"unauthenticated"}`.
-* `POST /auth/logout`: send credentials, exact `Origin: APP_ORIGIN`, and
-  `X-CSRF-Token` from `/auth/me`. 204 after DB invalidation, then cookie deletion.
-  Invalid/missing origin/token: 403 `{"detail":"csrf_invalid"}`. DB failure:
-  503, cookie retained so the user can retry.
-
-JSON 503 errors are `{"detail":"auth_unavailable"}` (disabled/invalid auth
-config) or `{"detail":"service_unavailable"}` (unexpected/DB error).
-Disabled config never redirects using an unvalidated origin.
-If configuration is invalid, Continue may display safe JSON 503 instead of a login
-page. Run the explicit configuration check before starting; no request Host is
-used as a fallback redirect. The compact navbar reads `/api/auth/me` once on mount
-and signs out with the runtime CSRF value; failed logout can be retried.
-Callback/start redirect error enums: `access_denied`, `state_invalid`,
-`identity_invalid`, `provider_unavailable`, `service_unavailable`.
-UI must use fixed messages and never render raw provider query/error text.
-All auth responses have `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
-No password, role picker, invitation binding or email-only account merging.
-
-Production cookies: `__Host-oi_session`, `__Host-oi_flow`, Secure, HttpOnly,
-SameSite=Lax, Path=/, no Domain. HTTP loopback development uses `oi_session_dev`
-and `oi_flow_dev`, otherwise the same protections except Secure. Session default
-8 hours, configurable 300–86400 seconds, no sliding renewal. Flows last 10 minutes.
-Session/state/browser identifiers are random and persisted only as purpose-bound
-HMAC-SHA256 digests. Nonce/verifier stay server-side. CSRF is session-bound HMAC.
-Secret rotation invalidates existing sessions and flows. No refresh/access token
-is persisted; no offline access requested. Profiles are untrusted display data:
-frontend must escape name/email. Email verification must be boolean true.
-
-## Offline checks and limits
-
-```
-.venv/bin/python -m unittest tests.test_google_auth
-.venv/bin/python tests/verify_auth.py
-.venv/bin/python -m unittest discover -s tests -p 'test_*.py'
-git diff --check
-```
-
-Unit tests mock HTTP transport and DB boundary, but use Authlib's actual RSA
-signature/claim validation. The opt-in verifier creates/cleans only a unique
-owned Docker PostgreSQL container/volume; it never targets configured user data.
-It proves migration/checksum, atomic flow consume under contention, hash storage,
-session rotation, no email merge, expiry, restart durability and logout.
-
-Provider metadata/JWKS cache is per process, default 5 minutes, max 1 hour,
-honors max-age/no-store. HTTP timeout is 5 seconds per request, no retries or
-redirect following. Unknown signing keys fail closed until cache expiry; user
-can retry later. RS256 only. Expiry clock skew tolerance 30 seconds. API auth
-does not import VAD/start voice workers. No live Google login is claimed by
-offline checks. No rate limiting or scheduled expiry cleanup service: expired
-rows are removed on new flow creation; use proxy rate limits before public use.
+- Next.js chuyển `/api/auth/*`, `/api/workspace/*` và `/auth/*` tới `API_BACKEND_URL` (mặc định `http://127.0.0.1:8000`). Cấu hình cùng origin backend khi build và khi chạy.
+- `GET /auth/google/start?return_to=/roles&intent=signin` bắt đầu luồng 10 phút. `return_to` chỉ nhận đường dẫn nội bộ trong danh sách cho phép.
+- `GET /auth/google/callback` kiểm tra `state`, ràng buộc trình duyệt, `nonce`, PKCE, chữ ký OIDC và email đã xác minh. Mỗi luồng chỉ dùng một lần; phiên mới thay thế phiên cũ.
+- `GET /auth/me` trả về `user` và `csrf_token`, hoặc 401 nếu chưa đăng nhập. Hiển thị tên và email dưới dạng văn bản, không chèn HTML hay lỗi thô từ Google.
+- `POST /auth/logout` cần cookie, `Origin` đúng bằng `APP_ORIGIN` và `X-CSRF-Token` lấy từ `/auth/me`. Thành công trả 204; sai Origin hoặc mã trả 403; lỗi CSDL trả 503 và giữ cookie để thử lại.
+- Phiên mặc định 8 giờ (`AUTH_SESSION_TTL=28800`, cho phép 300–86400 giây), không tự gia hạn. Không lưu token OAuth hay đưa bí mật xác thực vào JavaScript.
+- Khi triển khai, dùng HTTPS và cùng tên máy cho web và callback. Cố định URL, không suy ra từ `Host` hay `X-Forwarded-*`. Cookie dùng `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, không đặt `Domain`.
+- Dùng proxy cùng origin, giữ nguyên cookie, `Origin` và kiểm tra CSRF. Giới hạn tần suất, không ghi chuỗi truy vấn vào log, tắt HTTP debug và không công khai API giọng nói cục bộ.
+- Compose không tự chuyển bí mật xác thực. Chỉ cấp chúng cho API và chạy `migrate`, `check` trong container đó. Khi cập nhật lược đồ sản xuất phải thêm `--confirm-production`.

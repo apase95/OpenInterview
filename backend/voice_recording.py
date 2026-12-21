@@ -31,6 +31,7 @@ RAW_LIMIT = 128 * 1024 * 1024
 RESERVATION = 256 * 1024 * 1024
 STORAGE_LIMIT = 1024 * 1024 * 1024
 FRAME_LIMIT = 120000
+FRAME_BYTES = 256 * 1024
 
 
 # %%
@@ -83,7 +84,7 @@ class Capture:
             'resampling': 'channel mean then linear interpolation for debug replay; raw PCM preserved',
             'spoken_text': 'unavailable', 'context_filter': 'only message role and string content; excludes tools, metadata, nontext and reasoning',
             'limits': {'seconds': SECONDS, 'raw_bytes': RAW_LIMIT, 'queue_frames': 128,
-                       'frame_bytes': 262144, 'frames': FRAME_LIMIT, 'event_bytes': 1024 * 1024,
+                       'frame_bytes': FRAME_BYTES, 'frames': FRAME_LIMIT, 'event_bytes': 1024 * 1024,
                        'owned_storage_bytes': STORAGE_LIMIT, 'reservation_bytes': RESERVATION},
             'status': 'incomplete', 'unsettled_output': False,
             'retry_policy': RETRY_POLICY,
@@ -183,11 +184,12 @@ class Capture:
                 or size != frame.samples_per_channel * frame.num_channels * 2):
             self.fail('audio_format_limit', guard='metadata', **details)
             return
-        if size > 262144 and name != 'output':
+        if size > FRAME_BYTES and name != 'output':
             self.fail('audio_frame_limit', guard='oversized', **details)
             return
+        offsets = range(0, size, FRAME_BYTES)
         self.total += size
-        self.frame_count += max(1, (size + 262143) // 262144)
+        self.frame_count += len(offsets)
         start = time.monotonic() - self.started - frame.duration if start is None else start
         if (self.total > RAW_LIMIT or self.frame_count > FRAME_LIMIT or not math.isfinite(start)
                 or frame.duration > SECONDS or start + frame.duration > SECONDS):
@@ -196,10 +198,10 @@ class Capture:
         # SDK progress joins ordinary submitted frames into multi-second segments.
         # Copy only bounded PCM16 sample-aligned queue items, not the entire segment.
         data = frame.data.cast('B')
-        for offset in range(0, size, 262144):
+        for offset in offsets:
             if not self.recording:
                 break
-            self.put(('audio', name, bytes(data[offset:offset + 262144]), frame.sample_rate,
+            self.put(('audio', name, bytes(data[offset:offset + FRAME_BYTES]), frame.sample_rate,
                       frame.num_channels, start + offset / (2 * frame.num_channels * frame.sample_rate)))
 
     def _end_run(self, *, channel):

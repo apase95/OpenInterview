@@ -15,6 +15,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from backend.contracts import Bundle
+from backend.database import connection_params
 
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = ROOT / 'backend/migrations/001_contract_v1.sql'
@@ -27,14 +28,11 @@ TABLES = ('tenants', 'users', 'campaigns', 'rooms', 'sessions', 'turns',
 # Guard the connection before opening it. These checks do not inspect DB role
 # privileges; operators must supply an appropriately restricted dedicated role.
 def connect(*, confirm_synthetic=False):
-    names = ('DATABASE_HOST', 'DATABASE_PORT', 'DATABASE_NAME', 'DATABASE_USER', 'DATABASE_PASSWORD')
-    if (not confirm_synthetic or os.environ.get('APP_ENV') not in ('development', 'test')
-            or not os.environ.get('DATABASE_NAME', '').endswith(('_dev', '_test'))
-            or any(not os.environ.get(name) for name in names)):
-        raise ValueError('Explicit development/test environment, *_dev/*_test database, all DATABASE_* fields and --confirm-synthetic required')
-    connection = psycopg.connect(host=os.environ['DATABASE_HOST'], port=os.environ['DATABASE_PORT'],
-                                dbname=os.environ['DATABASE_NAME'], user=os.environ['DATABASE_USER'],
-                                password=os.environ['DATABASE_PASSWORD'], connect_timeout=3,
+    params = connection_params()
+    if (not confirm_synthetic or os.getenv('APP_ENV') not in ('development', 'test')
+            or not params['dbname'].endswith(('_dev', '_test'))):
+        raise ValueError('Require development/test, a *_dev/*_test database and --confirm-synthetic')
+    connection = psycopg.connect(**params, connect_timeout=3,
                                 options='-c statement_timeout=5000 -c lock_timeout=3000')
     # Fixed schema prevents user-controlled search_path. Dedicated database remains mandatory.
     connection.execute('SET search_path TO public')

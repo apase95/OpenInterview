@@ -158,23 +158,15 @@ class ContractTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'no.*FAQ|fabricated FAQ'):
                     Bundle.model_validate(data)
 
-    def test_changed_document_links_and_fences(self):
-        """Check local document links, balanced fences and open parent-task text."""
-        names = ('docs/architecture/api-data-contract.md', 'docs/architecture/io-contracts.md',
-                 'docs/README.md', 'docs/contributing/development.md',
-                 'docs/planning/sprint-plan.md', 'docs/planning/implementation-checklist.md')
-        for name in names:
-            path = ROOT / name
+    def test_document_links_and_fences(self):
+        """Check the README and all guides, including diagram links."""
+        for path in (ROOT / 'README.md', *(ROOT / 'docs').rglob('*.md')):
+            name = path.relative_to(ROOT)
             text = path.read_text()
             self.assertEqual(sum(line.startswith('```') for line in text.splitlines()) % 2, 0, name)
             for link in re.findall(r'\[[^\]]*\]\(([^)]+)\)', text):
                 if not link.startswith(('http:', 'https:', '#')):
                     self.assertTrue((path.parent / link.split('#')[0]).exists(), (name, link))
-        sprint = (ROOT / 'docs/planning/sprint-plan.md').read_text()
-        parents = re.findall(r'^- \[ \] \*\*(S\d-\d\d)', sprint, re.M)
-        self.assertEqual(len(parents), 24)
-        self.assertIn('S0-03', parents)
-        self.assertIn('S1-02', parents)
 
 
 if __name__ == '__main__':

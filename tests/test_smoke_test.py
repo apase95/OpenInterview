@@ -6,7 +6,6 @@ This proves exit/report behavior, not full pipeline or browser readiness.
 """
 import asyncio
 import contextlib
-import importlib.util
 import io
 from pathlib import Path
 import sys
@@ -30,12 +29,8 @@ class SmokeTests(unittest.TestCase):
         loader = Mock()
         dotenv = types.ModuleType("dotenv")
         dotenv.load_dotenv = loader
-        spec = importlib.util.spec_from_file_location(
-            "provider_smoke", Path(__file__).resolve().parents[1] / "smoke_test.py"
-        )
-        module = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, {"dotenv": dotenv}):
-            spec.loader.exec_module(module)
+            from tests import provider_smoke as module
             loader.assert_not_called()
             for failure in (None, False, RuntimeError("PRIVATE_SENTINEL"), asyncio.TimeoutError("PRIVATE_SENTINEL")):
                 with self.subTest(failure=type(failure).__name__):
@@ -51,6 +46,7 @@ class SmokeTests(unittest.TestCase):
                             stack.enter_context(patch.object(module, name, mock))
                         stack.enter_context(contextlib.redirect_stdout(output))
                         result = asyncio.run(module.main())
+                    loader.assert_called_with(Path(__file__).resolve().parents[1] / ".env", override=False)
                     self.assertEqual(result, 0 if failure is None else 1)
                     self.assertIn("Not validated: full pipeline, browser/WebRTC, STT, report, or Sprint 1 exit gate", output.getvalue())
                     self.assertNotIn("PRIVATE_SENTINEL", output.getvalue())

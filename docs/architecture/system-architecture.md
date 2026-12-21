@@ -25,7 +25,7 @@
 ## Hosting dự kiến
 
 - Vercel chạy Next.js. Đặt `API_BACKEND_URL` thành origin HTTPS của API trước khi build.
-- Render chạy FastAPI. Nếu dùng `Dockerfile.backend`, chọn stage `api`; stage cuối là `worker`.
+- Render chạy FastAPI. `Dockerfile.backend` mặc định chạy stage `api` trên `PORT` của Render, hoặc 8000 ở local.
 - Supabase lưu PostgreSQL, pgvector và CV trong bucket riêng tư. Tách quyền theo công ty; không dùng bộ seed thử nghiệm cho production.
 - LiveKit Cloud chạy Python Agent. Hết quota Voice thì dừng Voice; chỉ tiếp tục bằng văn bản nếu còn quota LLM.
 - Xác minh điều kiện sử dụng và giới hạn chi phí của từng dịch vụ. Không mặc định các gói miễn phí đủ cho dữ liệu thật.

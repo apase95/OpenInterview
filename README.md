@@ -24,3 +24,4 @@ npm run dev:local
 - [Chạy local, Docker và kiểm thử](docs/contributing/development.md)
 - [Kiến trúc hiện tại và ba sơ đồ đề xuất](docs/architecture/system-architecture.md)
 - [Phạm vi MVP và lộ trình](docs/README.md)
+- [Triển khai, cấu hình secrets và phê duyệt](docs/deployment.md)

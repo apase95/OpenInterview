@@ -217,6 +217,15 @@ jobs:
           vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
           vercel build --prod --token="$VERCEL_TOKEN"
           vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
-          curl -fsS --max-time 30 --retry 3 "$WEB/login" >/dev/null
-          test "$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' "$WEB/api/auth/me")" = 401
+      - name: Verify public Vercel alias and auth proxy
+        if: vars.RUNTIME_READY == 'true'
+        env:
+          WEB: ${{ vars.APP_ORIGIN }}
+        shell: bash
+        run: |
+          # Vercel may report Ready before its alias stops returning 404.
+          status=$(curl -fsS --max-time 30 --retry 6 --retry-all-errors --retry-delay 5 -o /dev/null -w '%{http_code}' "$WEB/login")
+          [[ "$status" == 200 ]] || { echo "::error::Expected /login to return 200, got $status"; exit 1; }
+          status=$(curl -sS --max-time 30 --retry 3 -o /dev/null -w '%{http_code}' "$WEB/api/auth/me")
+          [[ "$status" == 401 ]] || { echo "::error::Expected anonymous /api/auth/me to return 401, got $status"; exit 1; }
           echo "Released $GITHUB_SHA to $WEB" >> "$GITHUB_STEP_SUMMARY"

@@ -37,6 +37,18 @@ class BackendTests(unittest.TestCase):
             load_config()
             loader.assert_called_once_with(Path(__file__).resolve().parents[1] / '.env', override=False)
 
+    def test_only_readiness_accepts_database_defaults(self):
+        from backend import auth, database, seed
+        env = {'DATABASE_HOST': 'db', 'DATABASE_PASSWORD': 'synthetic', 'APP_ENV': 'test'}
+        with patch.dict(os.environ, env, clear=True), patch('psycopg.connect') as connect:
+            self.assertEqual(database.connection_params(readiness=True)['port'], '5432')
+            os.environ['DATABASE_NAME'] = 'app_test'
+            with self.assertRaises(ValueError):
+                auth.connect()
+            with self.assertRaises(ValueError):
+                seed.connect(confirm_synthetic=True)
+            connect.assert_not_called()
+
     def test_health_without_credentials(self):
         """Require in-process liveness to work without provider credentials."""
         from fastapi.testclient import TestClient

@@ -1,8 +1,16 @@
 # OpenInterview
 
-- Phỏng vấn sơ bộ bằng AI. Người tuyển dụng xem bằng chứng và quyết định.
-- Hiện có đăng nhập Google, phòng chuẩn bị theo tài khoản, trang HR/Admin và thử nghiệm Voice tiếng Việt riêng biệt.
-- Chưa tích hợp AI vào phiên ứng viên. Không dùng dữ liệu thật để thử nghiệm.
+[Mở website](https://openinterview-three.vercel.app) · [Đăng nhập Google](https://openinterview-three.vercel.app/login) · [Phòng của tôi](https://openinterview-three.vercel.app/roles)
+
+- Ứng viên đăng nhập để xem phòng được gán. **No room assigned** nghĩa là tài khoản chưa được mời vào phòng.
+- HR và Admin xem dữ liệu theo quyền. Phỏng vấn AI và Voice chưa mở trên production.
+- Chỉ sử dụng dữ liệu thử nghiệm, không tải lên CV thật.
+
+## Production
+
+- **Frontend:** Next.js trên Vercel. **Backend:** FastAPI trên Render. **Database:** PostgreSQL trên Supabase.
+- [Kiểm tra API](https://openinterview-api.onrender.com/health) · [Kiểm tra kết nối database](https://openinterview-api.onrender.com/ready). Lần truy cập đầu có thể chậm khi Render khởi động lại.
+- [GitHub Actions](https://github.com/apase95/OpenInterview/actions/workflows/ci.yml?query=branch%3Amain) → chọn lần chạy trên `main` → **Summary** để đối chiếu commit frontend và backend. Một lần deploy lỗi không nhất thiết làm website ngừng hoạt động.
 
 ## Chạy local
 

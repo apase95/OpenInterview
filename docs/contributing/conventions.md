@@ -1,92 +1,34 @@
-# Contributor conventions
+# Quy ước đóng góp
 
-## Keep changes small
+## Tạo nhánh và gửi thay đổi
 
-Read the relevant code first. Reuse existing code and prefer the standard library
-before adding a dependency. Follow nearby naming and formatting. Add abstractions
-only when the current task needs them.
+- Nếu dùng fork, để `origin` trỏ đến fork và chạy một lần `git remote add upstream https://github.com/apase95/OpenInterview.git`.
+- Lưu công việc đang làm, kiểm tra `git status` rồi chuyển sang `dev` bằng `git switch dev`.
+- Cập nhật bằng `git pull --ff-only origin dev` hoặc `git pull --ff-only upstream dev` nếu dùng fork. Nếu lịch sử phân kỳ, trao đổi với người bảo trì, không ép ghi đè.
+- Mỗi việc dùng một nhánh mới từ `dev`: `git switch -c feat/short-name` hoặc `git switch -c fix/short-name`.
+- Kiểm tra `git diff`, chỉ `git add` các tệp cần thiết rồi xem `git diff --cached`. Viết thông điệp commit ngắn theo mẫu `feat: ...` hoặc `fix: ...`.
+- Chạy `git push -u origin feat/short-name` với tên nhánh thực tế. Mở PR vào `dev` của kho chính, nêu thay đổi, lệnh đã chạy, kết quả và phần chưa kiểm tra. Đính kèm ảnh nếu sửa giao diện.
 
-Use a branch such as `feat/short-name` or `fix/short-name`. Keep commits focused;
-short messages such as `feat: add ...`, `fix: correct ...`, or `init: set up ...`
-match the project style. Stage only intended files.
+## Điều kiện hợp nhất
 
-In a pull request, explain what changed, what you checked, and any limits.
-Include screenshots for UI changes.
+- Không đẩy trực tiếp vào `dev` hay `main`. Chỉ mở PR vào `main` để phát hành. Sau khi merge vào `main`, [workflow production](../deployment.md) chờ chủ dự án duyệt trước khi thay đổi hạ tầng.
+- Cập nhật nhánh theo nhánh đích, xử lý xung đột và giải quyết mọi trao đổi. Kiểm tra `Web checks`, `Python checks`, `Docker checks` và `Terraform checks` trên phiên bản mới nhất.
+- Cần một người khác có quyền ghi phê duyệt. Commit mới làm mất phê duyệt cũ; hãy yêu cầu xem lại. Quyền ngoại lệ của quản trị viên chỉ áp dụng cho phê duyệt, không bỏ qua PR hay CI.
+- Chỉ dùng **Squash and merge**. Không xóa `dev` hoặc `main`; bắt đầu việc tiếp theo từ `dev` đã cập nhật, không dùng lại nhánh cũ.
 
-## Branches and pull requests
+## Mã nguồn và kiểm thử
 
-Create feature/fix branches from `dev` and open normal PRs into `dev`.
-Both `dev` and `main` are protected: no direct pushes, including by the owner.
-See [getting started](getting-started.md#make-a-change) for the Git command flow.
-Get one approval from a different authorized reviewer with write access;
-read-only contribution access does not automatically grant review or merge rights.
-Resolve conversations and pass all three required checks: `Web checks`,
-`Python checks`, `Docker checks`. The PR must be up to date with the latest base
-branch, with checks passing for that updated state before merging.
-New commits dismiss old approvals; request review again after changes.
-Squash merge only, with a concise commit message.
-GitHub detects merge conflicts separately; CI checks do not replace that check.
+- Đọc mã liên quan, giữ thay đổi nhỏ và theo cách đặt tên sẵn có. Ưu tiên dùng lại mã hoặc thư viện chuẩn trước khi thêm phụ thuộc.
+- `app/` dùng Next.js, TypeScript và Tailwind v4. Ưu tiên Server Components, chỉ dùng mã phía trình duyệt khi cần. Viết đầy đủ tên lớp Tailwind để công cụ nhận diện.
+- Giữ giao diện tiếng Anh, hội thoại phỏng vấn tiếng Việt. Ưu tiên máy tính để bàn; không mô tả bản minh họa như tính năng thật. Kiểm tra quyền sử dụng ảnh trước khi phát hành.
+- `backend/` chứa API FastAPI, cấu hình máy chủ và worker. Không đổi dịch vụ hay mô hình ngoài yêu cầu.
+- Khi thêm mã hoặc thư viện, kiểm tra danh sách tệp được phép trong `.dockerignore` và các lệnh `COPY` của Dockerfile. Không đưa tệp riêng vào image.
+- Chạy [kiểm thử liên quan](development.md). Nếu chỉ sửa tài liệu, kiểm tra liên kết, tiêu đề đích, ảnh, khối mã và chạy `git diff --check`. Kết quả trên máy không thay thế CI.
 
-GitHub does not allow authors to approve their own PRs. Owner `apase95` uses a
-pull-request-only Repository Admin bypass of the review ruleset, not the separate
-checks/PR/integrity ruleset: a PR, passing checks, and an up-to-date branch are
-still required. This is not permission to force a merge with failing checks.
-The owner is currently the sole admin. Future admins would receive the same
-review bypass, so do not grant that role by accident.
+## Bảo mật và quyền riêng tư
 
-`main` is the separate stable branch; target it only for an intentional release PR.
-Merging is not an automatic release or deployment. Do not automatically delete
-`dev` or `main`. After a squash merge, start the next task on a fresh branch
-from updated `dev`, not the old feature branch.
-Coordinate base changes for existing feature branches rather than switching them blindly.
-Repository settings are managed separately from this workflow.
-
-## Project layout and responsibilities
-
-- `app/`: Next.js App Router pages and styles, using TypeScript and Tailwind v4.
-  Keep Server Components by default; add client code only for browser behavior.
-- `public/images/`: existing website images. Reuse assets and check rights before release.
-- `backend/`: Python FastAPI API, server-only configuration, and idle worker.
-- `scripts/dev.sh`: local Docker commands and Python check entry points.
-- `docs/`: product proposals, architecture, planning, and contributor guides.
-
-Keep website text in English and interview speech in Vietnamese.
-Follow the desktop MVP scope; mobile/responsive work is not a new requirement.
-Auth, role routes, interview rooms, media, and report jobs are planned, not
-working features. Do not present scaffolding or a design preview as a live product.
-
-## Checks and dependencies
-
-Use `npm ci` for web dependencies. The package scripts are `dev`, `build`,
-`start`, and `typecheck`; do not document commands that do not exist.
-Python checks use stdlib `unittest`; run the file relevant to your change.
-Use `backend/requirements-test.txt` for backend test dependencies, not the root
-provider SDK requirements. See the [development guide](development.md) for commands.
-
-Docker builds use explicit source COPY paths and a deny-by-default context.
-When adding source files or dependencies, update the relevant Docker allowlist
-and COPY paths if needed. Keep private files out of images.
-For docs-only edits, check links, images, copy, and `git diff --check`.
-Do not add new test or lint tooling just to satisfy an invented workflow.
-
-CI runs on pushes and PRs to `dev`/`main`, and manual dispatch, without path filters.
-Web builds before typechecking generated Next.js types; Python runs offline tests;
-Docker runs the synthetic four-service build/persistence/cleanup verifier.
-There is no lint script or CD job. Add deployment only after a target is agreed.
-
-## Security and data
-
-Validate input at trust boundaries and return safe errors. Never hide a failure
-that could lose data. Keep provider configuration on the server; do not expose
-keys through browser code, public environment variables, logs, or screenshots.
-Do not change provider/model settings without an explicit task.
-
-Never commit secrets, personal data, CV uploads, recordings, or private transcripts.
-Use synthetic data in tests and redact logs before sharing them.
-Data collection needs consent or another lawful basis, clear notice, and access
-controls. Planned CV handling also needs private storage, validation, quarantine,
-and scanning before publication; a UI upload control alone is not enough.
-Humans make hiring decisions. Do not turn AI output into automatic hiring decisions.
-
-Start with [getting started](getting-started.md); use the
-[development guide](development.md) for the detailed runbook.
+- Kiểm tra dữ liệu đầu vào, trả lỗi an toàn và báo rõ lỗi có thể gây mất dữ liệu. Chỉ dùng dữ liệu giả lập khi kiểm thử.
+- Không commit tệp cấu hình riêng, khóa, dữ liệu cá nhân, CV, bản ghi âm hoặc bản chép lời riêng tư. Không để bí mật trong `NEXT_PUBLIC_*`, mã web, log hay ảnh chụp.
+- Che dữ liệu nhạy cảm trước khi chia sẻ log. Không chia sẻ đầu ra `docker compose config` hoặc `docker inspect` có chứa bí mật.
+- Trước khi thu thập dữ liệu, thông báo rõ mục đích, có sự đồng ý hoặc căn cứ pháp lý khác và giới hạn quyền truy cập. CV cần lưu riêng, kiểm tra, cách ly và quét trước khi công bố.
+- Con người quyết định tuyển dụng. Không tự động chấp nhận hay loại ứng viên dựa trên kết quả AI.

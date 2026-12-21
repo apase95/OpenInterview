@@ -1,3 +1,10 @@
+# %%
+"""Serve health probes, authorized preparation and opt-in local voice routes.
+
+Preparation rooms use durable account assignments. Voice uses remote room
+leases, but its lock and rate counter remain local to each process. The specified
+v1 hiring domain operations are not mounted here.
+"""
 import asyncio
 from collections import deque
 from contextlib import asynccontextmanager, suppress
@@ -21,6 +28,9 @@ voice_lock = asyncio.Lock()
 attempts = deque()
 
 
+# %%
+# Validate the development gate, loopback origins and bounded lease settings.
+# This checks configuration shape, not whether remote credentials work.
 def voice_settings():
     if os.getenv('LOCAL_VOICE_ENABLED') != 'true' or os.getenv('APP_ENV') != 'development':
         raise HTTPException(404, 'Not found')
@@ -45,6 +55,7 @@ def voice_settings():
     return secret, origins, ttl, duration, limit
 
 
+# Callers own this short-timeout client and must close it after remote operations.
 def voice_api():
     import aiohttp
     from livekit.api import LiveKitAPI
@@ -52,6 +63,7 @@ def voice_api():
                       os.environ['LIVEKIT_API_SECRET'], timeout=aiohttp.ClientTimeout(total=5))
 
 
+# Limit the JWT to one room and microphone publishing, without agent management.
 def voice_token(room, identity, ttl):
     from livekit.api import AccessToken, VideoGrants
     return (AccessToken(os.environ['LIVEKIT_API_KEY'], os.environ['LIVEKIT_API_SECRET'])
@@ -62,6 +74,8 @@ def voice_token(room, identity, ttl):
                                      can_manage_agent_session=False)).to_jwt())
 
 
+# Cleanup failures propagate so issuance cannot assume uncertain capacity is free.
+# Only prefixed rooms are managed; their metadata must contain a valid lease.
 async def clean_rooms(client):
     """Room metadata is the lease; retain ended reservations until JWT expiry."""
     from livekit import api
@@ -85,6 +99,8 @@ async def clean_rooms(client):
     return remaining
 
 
+# %%
+# Best-effort cleanup supplements mandatory reconciliation during issuance.
 async def reap_voice():
     while True:
         await asyncio.sleep(1)
@@ -102,6 +118,7 @@ async def reap_voice():
             pass
 
 
+# Own the optional reaper task and cancel it on application shutdown.
 @asynccontextmanager
 async def lifespan(app):
     task = asyncio.create_task(reap_voice()) if os.getenv('LOCAL_VOICE_ENABLED') == 'true' else None
@@ -114,9 +131,35 @@ async def lifespan(app):
                 await task
 
 
+# %%
 app = FastAPI(lifespan=lifespan)
+from backend.auth import router as auth_router, boundary as auth_boundary
+app.include_router(auth_router)
+app.middleware('http')(auth_boundary)
+
+@app.middleware('http')
+async def workspace_boundary(request: Request, call_next):
+    if not request.url.path.startswith('/workspace/'):
+        return await call_next(request)
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > 2048:
+            return JSONResponse({'detail': 'Body too large'}, status_code=413,
+                                headers={'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer'})
+    request._body = bytes(body)
+    response = await call_next(request)
+    response.headers.update({'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer'})
+    return response
 
 
+from backend.workspace import router as workspace_router
+app.include_router(workspace_router)
+
+
+# %%
+# Voice requests add a separate bearer secret to loopback and origin checks.
+# This is a local testing boundary, not Google session authorization.
 @app.middleware('http')
 async def local_voice_boundary(request: Request, call_next):
     if not request.url.path.startswith('/local/voice/'):
@@ -153,6 +196,8 @@ async def local_voice_boundary(request: Request, call_next):
                             headers={'Cache-Control': 'no-store'})
 
 
+# Consent fields must exactly match recording mode. Reconcile remote leases
+# under the local lock before creating a room; reject caller-controlled metadata.
 @app.post('/local/voice/sessions')
 async def start_voice(request: Request):
     from livekit import api
@@ -204,6 +249,8 @@ async def start_voice(request: Request):
             await client.aclose()
 
 
+# Disconnect participants but retain the ended reservation until its deadline.
+# A remote failure cannot confirm termination; the caller is told to stop media.
 @app.post('/local/voice/sessions/{session_id}/end')
 async def end_voice(session_id: str):
     from livekit import api
@@ -225,12 +272,15 @@ async def end_voice(session_id: str):
             await client.aclose()
 
 
+# %%
+# Process liveness is intentionally separate from database readiness.
 @app.get('/health')
 def health():
     """Liveness only; does not check DB or providers."""
     return {'status': 'ok', 'service': 'api'}
 
 
+# Probe only the database, withholding connection exception details from clients.
 @app.get('/ready')
 def ready():
     try:

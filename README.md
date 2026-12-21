@@ -1,71 +1,27 @@
-<h1 align="center">
-    <img src="public/images/logo.svg" alt="OpenInterviewLogo" width="272" height="50">
-</h1>
+# OpenInterview
 
-<div align="center">
-    <img src="public/images/home.png" alt="OpenInterviewHomePage" width="60%">
-</div>
+- Phỏng vấn sơ bộ bằng AI. Người tuyển dụng xem bằng chứng và quyết định.
+- Hiện có đăng nhập Google, phòng chuẩn bị theo tài khoản, trang HR/Admin và thử nghiệm Voice tiếng Việt riêng biệt.
+- Chưa tích hợp AI vào phiên ứng viên. Không dùng dữ liệu thật để thử nghiệm.
 
+## Chạy local
 
----
-AI-powered voice interviews in Vietnamese, with people making the decisions.
+- Cần Node.js 24 và Python 3.12. Chạy từ thư mục gốc:
 
-OpenInterview aims to help recruiters run short preliminary interviews with an AI
-voice agent. The planned agent listens to Vietnamese speech, asks HR-approved
-questions, and answers from approved company information. After the interview,
-AI will prepare an evidence-based summary for recruiters to review.
-People make the hiring decisions, not the AI.
+```sh
+npm ci
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r backend/requirements-test.txt
+npm run dev:local
+```
 
-The voice pipeline is **STT → LLM → TTS**. A controller
-checks the AI's proposed actions, question limits, and guardrails before it responds.
+- Mở [trang chủ](http://127.0.0.1:3000/). Lệnh trên chỉ chạy web, không cần khóa AI.
+- Để vào phòng: [cấu hình PostgreSQL và Google OAuth](docs/contributing/google-auth.md), dừng web rồi chạy `npm run test:auth`. Tài khoản mới chưa được gán phòng.
+- Kiểm thử offline: `bash scripts/dev.sh test` và `node --test tests/*.test.mjs`.
 
-All website UI is in English. Interview speech is in Vietnamese.
+## Tài liệu
 
-## Current status
-
-This is an early scaffold: a static Home page, a FastAPI API, PostgreSQL,
-and an idle worker. It is not a working interview agent yet.
-Authentication, interview rooms, media, and report jobs are planned, not built.
-
-An opt-in [local voice conversation test](docs/contributing/development.md#opt-in-local-voice-conversation-test)
-now provides restricted developer tokens and a named STT → LLM → TTS worker.
-After one-time setup in that guide, `npm run test:voice` starts the API, named
-worker and isolated `/local-voice` frontend in one terminal; Ctrl+C stops them.
-It contacts cloud services and may cost money. This is not interview-controller
-integration or production readiness.
-Local pipeline evidence and two-sided replay are separately opt-in and require
-specific recording consent; see the development guide. Capture is off by default.
-
-## Stack
-
-### AI and voice
-
-Configured model choices are listed below. The full voice pipeline is not connected
-yet; provider access checks do not prove interview quality or model availability.
-
-| Component | Technology | Purpose |
-| --- | --- | --- |
-| Speech-to-text (STT) | Deepgram Nova-3, language `vi` | Turn Vietnamese speech into text |
-| Interview LLM | Google Gemini, `gemini-3.5-flash-lite` | Propose questions and responses |
-| Report LLM | Google Gemini, `gemini-3.8-flash` | Prepare summaries for human review |
-| Text-to-speech (TTS) | ElevenLabs, `eleven_flash_v2_5` | Turn response text into speech |
-| Voice transport and agent runtime | LiveKit Cloud and LiveKit Agents for Python | Connect browser audio to the agent |
-
-Model IDs are backend configuration, not fixed product requirements. Voice selection,
-Vietnamese quality, and plugin compatibility still need testing.
-
-### Application
-
-- Next.js App Router, TypeScript, and Tailwind CSS v4 for the website.
-- Python and FastAPI for the API and worker scaffold.
-- PostgreSQL and Docker Compose for the local stack.
-
-## Explore and contribute
-
-- [Get started](docs/contributing/getting-started.md) — local Docker setup.
-- [Development guide](docs/contributing/development.md) — commands, checks, and limits.
-- [Conventions](docs/contributing/conventions.md) — small changes and safe data handling.
-- [Documentation](docs/README.md) — product, architecture, and planning.
-- [Sprint plan](docs/planning/sprint-plan.md) — proposed work and acceptance gates.
-
----
+- [Chạy local, Docker và kiểm thử](docs/contributing/development.md)
+- [Kiến trúc hiện tại và ba sơ đồ đề xuất](docs/architecture/system-architecture.md)
+- [Phạm vi MVP và lộ trình](docs/README.md)
+- [Triển khai, cấu hình secrets và phê duyệt](docs/deployment.md)

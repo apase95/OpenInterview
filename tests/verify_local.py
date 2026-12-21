@@ -193,7 +193,7 @@ def main():
         assert any(path.is_file() for path in files)
         assert 'aria-label="Main navigation"' in html and 'href="/login"' in html
         css = ''.join(''.join(path.read_text().split()) for path in files if path.suffix == '.css')
-        for token in ('--oi-bg:#0b0812', '--oi-bg:#faf8fd', '--color-page:var(--oi-bg)'):
+        for token in ('--oi-bg:#0b0812', '--oi-bg:#faf8fd', 'background:var(--oi-bg)'):
             assert token in css, token
         assert '.demo-nav{' not in css and '.auth-card{' not in css
         for path in files:

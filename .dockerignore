@@ -8,7 +8,7 @@
 !app/**/*.tsx
 !app/**/*.ts
 !app/**/*.css
-app/local-voice/
+app/local-voice/**
 !proxy.ts
 !fixtures/synthetic/v1.json
 !lib/*.ts

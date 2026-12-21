@@ -11,11 +11,13 @@ COPY --from=builder /opt/venv /opt/venv
 COPY --chown=app:app backend/__init__.py backend/config.py backend/database.py backend/healthcheck.py ./backend/
 USER app
 
-FROM runtime AS api
-COPY --chown=app:app backend/api.py ./backend/
-EXPOSE 8000
-CMD ["python", "-m", "uvicorn", "backend.api:app", "--host", "0.0.0.0", "--port", "8000"]
-
 FROM runtime AS worker
 COPY --chown=app:app backend/worker.py ./backend/
 CMD ["python", "-m", "backend.worker", "--no-env-file"]
+
+# Render builds the final stage; Compose selects each target explicitly.
+FROM runtime AS api
+COPY --chown=app:app backend/api.py backend/auth.py backend/workspace.py ./backend/
+COPY --chown=app:app backend/migrations/002_auth.sql backend/migrations/003_web_access.sql ./backend/migrations/
+EXPOSE 8000
+CMD ["sh", "-c", "exec python -m uvicorn backend.api:app --host 0.0.0.0 --port ${PORT:-8000} --no-access-log"]

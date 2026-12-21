@@ -1,6 +1,11 @@
+# %%
 """Opt-in Docker integration check. Own project, synthetic env, cleanup even on failure.
 
 No root dotenv, provider network, raw logs, or compose config output.
+Builds images and starts four services, so Docker downloads and build costs apply.
+Tests persistence, selected isolation rules and synthetic secret exposure only.
+Cleanup removes this project's containers, volumes and networks, not built images;
+it needs a responsive Docker daemon and is not a production security audit.
 """
 import io
 import json
@@ -18,13 +23,31 @@ ROOT = Path(__file__).resolve().parents[1]
 SENTINEL = 'FAKE_PROVIDER_SECRET_7b02e194'
 
 
+# %%
+def assert_provider_environment(service, names):
+    """Compare runtime credential names against each service's expected boundary."""
+    livekit = {'LIVEKIT_URL', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET'}
+    expected = {'web': set(), 'api': livekit,
+                'worker': livekit | {'GOOGLE_API_KEY', 'DEEPGRAM_API_KEY', 'ELEVEN_API_KEY'}}
+    # Inspect all runtime names, not just the synthetic input: new secrets fail closed.
+    # GPG_KEY is the public Python signing key inherited from the base image.
+    provider_names = {name for name in names if name not in {'LOCAL_VOICE_SECRET', 'GPG_KEY'} and (
+        name.startswith(('LIVEKIT_', 'GOOGLE_', 'DEEPGRAM_', 'ELEVEN_'))
+        and name not in {'DEEPGRAM_MODEL', 'DEEPGRAM_LANGUAGE'}
+        or name.endswith(('_KEY', '_SECRET', '_TOKEN')))}
+    assert provider_names == expected[service], f'{service} provider environment policy mismatch'
+
+
 def port():
+    """Choose a free loopback port; releasing the socket leaves a startup bind race."""
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         return sock.getsockname()[1]
 
 
+# %%
 def main():
+    """Exercise a uniquely named Compose project using only synthetic settings."""
     started = time.monotonic()
     project = 'oi-check-' + uuid.uuid4().hex[:10]
     # Deliberately include SQL/shell/URI special characters in the app password.
@@ -46,21 +69,25 @@ def main():
         command = ['docker', 'compose', '--env-file', str(filename), '-p', project, '-f', str(ROOT / 'docker-compose.yml')]
 
         def run(args, *, check=True, timeout=120, environment=env):
+            """Capture command output and expose only a credential-safe failure summary."""
             result = subprocess.run(args, cwd=ROOT, env=environment, capture_output=True, timeout=timeout)
             if check and result.returncode:
                 raise AssertionError(f'Command failed ({result.returncode}): {args[0]} {args[1]} (output withheld; synthetic credentials may be present)')
             return result
 
         def compose(*args, **kwargs):
+            """Keep every Compose operation tied to the explicit env file and project."""
             return run(command + list(args), **kwargs)
 
         def up():
+            """Wait for exactly the four expected healthy services, not provider readiness."""
             compose('up', '-d', '--wait', '--wait-timeout', '100')
             services = [json.loads(line) for line in compose('ps', '--format', 'json').stdout.decode().splitlines()]
             assert {item['Service'] for item in services} == {'web', 'api', 'worker', 'postgres'}
             assert all(item['Health'] == 'healthy' for item in services)
 
         def sql(statement):
+            """Run supplied test SQL as the non-admin app user inside owned PostgreSQL."""
             return compose('exec', '-T', 'postgres', 'sh', '-c',
                            'PGPASSWORD="$DATABASE_PASSWORD" exec psql -h 127.0.0.1 -U openinterview -d openinterview -v ON_ERROR_STOP=1 -tAc "$1"',
                            'sh', statement).stdout.decode().strip()
@@ -101,9 +128,9 @@ def main():
                 container = compose('ps', '-q', service).stdout.decode().strip()
                 info = json.loads(run(['docker', 'inspect', container]).stdout)[0]
                 assert info['Config']['User'] not in ('', '0', 'root')
+                runtime_env = {value.split('=', 1)[0] for value in info['Config']['Env']}
+                assert_provider_environment(service, runtime_env)
                 if service in ('web', 'api'):
-                    runtime_env = {value.split('=', 1)[0] for value in info['Config']['Env']}
-                    assert not runtime_env.intersection({name for name in values if name.endswith('_KEY') or name == 'LIVEKIT_API_SECRET'})
                     bindings = info['HostConfig']['PortBindings']
                     assert bindings and all(binding['HostIp'] == '127.0.0.1' for entries in bindings.values() for binding in entries)
                 image = json.loads(run(['docker', 'image', 'inspect', info['Image']]).stdout)[0]
@@ -129,7 +156,7 @@ def main():
             assert len(networks) == 1
             network = json.loads(run(['docker', 'network', 'inspect', next(iter(networks))]).stdout)[0]
             assert network['Internal']
-            print('PASS loopback-only web/API, no DB host port, dedicated internal DB network, provider env absent from web/API', flush=True)
+            print('PASS loopback-only web/API, no DB host port, dedicated internal DB network; provider env: web none, API LiveKit only, worker existing providers', flush=True)
             compose('stop', 'worker')
             container = compose('ps', '-a', '-q', 'worker').stdout.decode().strip()
             state = json.loads(run(['docker', 'inspect', container]).stdout)[0]['State']
@@ -146,5 +173,6 @@ def main():
     print(f'PASS compose verification total {time.monotonic() - started:.2f}s')
 
 
+# %%
 if __name__ == '__main__':
     main()

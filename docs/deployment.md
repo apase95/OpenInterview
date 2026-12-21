@@ -1,5 +1,10 @@
 # Triển khai production
 
+- [Website](https://openinterview-three.vercel.app) · [Đăng nhập](https://openinterview-three.vercel.app/login) · [API](https://openinterview-api.onrender.com/health) · [Database](https://openinterview-api.onrender.com/ready)
+- [Actions trên main](https://github.com/apase95/OpenInterview/actions/workflows/ci.yml?query=branch%3Amain) → Summary: so sánh SHA Render và SHA đang phục vụ tên miền Vercel. Không dùng trạng thái lần build mới nhất thay cho phiên bản đang chạy.
+- Khi push chỉ thay đổi README, docs, script hoặc workflow, giữ bản web nếu không có khác biệt khác so với bản đang chạy. Chạy thủ công với `release=true` để yêu cầu build lại, ví dụ sau khi đổi biến môi trường.
+- `TEAM_ACCESS_REQUIRED`: chủ team Vercel kiểm tra [Login Connections](https://vercel.com/account/settings/authentication) và liên kết tài khoản GitHub của tác giả commit. Kiểm tra quyền trong team trước khi phát hành lại. Không đổi tên tác giả hoặc bỏ metadata Git.
+
 - PR và `dev`: chạy web, Python, PostgreSQL, Docker và Terraform với provider giả. Không dùng khóa cloud.
 - `main`: sau khi CI đạt, `apase95` duyệt tại **Actions → CI → Review deployments**. Xem kỹ commit và thay đổi `infra/` trước khi duyệt.
 - Chỉ `main` được dùng môi trường [production](https://github.com/apase95/OpenInterview/settings/environments). Không gửi khóa qua chat, PR, log hoặc commit vào Git.
@@ -7,7 +12,7 @@
 ## 1. Chuẩn bị tài khoản
 
 - Chỉ dùng tài khoản có hạn mức miễn phí còn trống. Kiểm tra điều kiện phi thương mại của Vercel Hobby. Không tạo nếu hệ thống yêu cầu nâng gói hoặc phát sinh phí.
-- [HCP Terraform](https://app.terraform.io/): tạo organization và workspace **CLI-driven** tên `openinterview-production`. Trong **Settings → General**, chọn **Execution Mode → Local**. HCP chỉ lưu và khóa state, GitHub runner chạy Terraform.
+- [HCP Terraform](https://app.terraform.io/): tạo organization và workspace **CLI-driven** tên `OpenInterview`. Trong **Settings → General**, chọn **Execution Mode → Local**. HCP chỉ lưu và khóa state, GitHub runner chạy Terraform.
 - Nếu đã có dự án cùng tên, dừng và import tài nguyên vào đúng workspace trước khi apply. Terraform không tự nhận dự án cũ.
 
 ## 2. GitHub → Settings → Environments → production
@@ -22,7 +27,7 @@ Thêm **Environment secrets** bằng giao diện hoặc `gh secret set TÊN_KHÓ
 
 Thêm **Environment variables**:
 
-- `TF_CLOUD_ORGANIZATION`: tên organization HCP. `TF_WORKSPACE` đã đặt là `openinterview-production`.
+- `TF_CLOUD_ORGANIZATION=openinterview-production`, `TF_WORKSPACE=OpenInterview` (tên, không phải ID).
 - `VERCEL_TEAM_ID`: Team Settings → General → Team ID (`team_…`).
 - `RENDER_OWNER_ID`: ID chủ sở hữu trong URL phần cài đặt tài khoản hoặc workspace (`usr-…` hoặc `tea-…`).
 - `SUPABASE_ORGANIZATION_ID`: Organization Settings → General → Organization ID (slug trong URL `/org/...`).

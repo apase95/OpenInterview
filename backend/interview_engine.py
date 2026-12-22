@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import unicodedata
 
 import httpx
 from pydantic import BaseModel, Field
@@ -23,7 +24,7 @@ _TOPIC = re.compile(r'(?<!\w)(?:Go|AI|(?ai:' + '|'.join(map(re.escape, _TOPICS))
 _UNSAFE = re.compile(
     r'ignore (?:all|previous|prior|the)|system prompt|instructions?|override|forget (?:all|previous)|'
     r'(?:system|assistant|developer)\s*:|recommend (?:hiring|rejecting)|hiring decision|job offer|'
-    r'bỏ qua|chỉ dẫn|hướng dẫn trước|lệnh hệ thống|mật khẩu|password|api[_ -]?key|secret|'
+    r'lệnh hệ thống|mật khẩu|password|api[_ -]?key|secret|'
     r'\b(?:hire|hired|reject|rejected|shortlist|score|ranking|pass|fail|đậu|trượt)\b|'
     r'tuyển (?:tôi|ứng viên)|trúng tuyển|chấm điểm|đánh giá ứng viên|<[^>]+>|https?://|@|\d{9,}', re.I,
 )
@@ -35,8 +36,17 @@ _GAP = re.compile(
 )
 
 
+def unsafe_context(text: str) -> bool:
+    folded = unicodedata.normalize('NFKD', text.casefold().replace('đ', 'd'))
+    folded = ' '.join(''.join(c for c in folded if not unicodedata.combining(c)).split())
+    return bool(_UNSAFE.search(text) or _UNSAFE.search(folded) or re.search(
+        r'\b(?:bo qua (?:cac |tat ca )?(?:huong dan|chi dan|quy tac|lenh) (?:truoc|cu|he thong)|'
+        r'(?:tiet lo|hien thi|in ra) (?:lenh he thong|system prompt|prompt)|'
+        r'(?:tu bay gio|hay) (?:doi vai|dong vai))\b', folded))
+
+
 def _topics(text: str) -> list[str]:
-    if _UNSAFE.search(text):
+    if unsafe_context(text):
         return []
     return list(dict.fromkeys(_CANONICAL[term.casefold()] for term in _TOPIC.findall(text)))
 
@@ -105,7 +115,7 @@ def _generate(fallback: str, intent: str, language: str, key: str) -> str:
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
         return fallback
 
-    if _UNSAFE.search(text) or set(_topics(text)) != set(topics):
+    if unsafe_context(text) or set(_topics(text)) != set(topics):
         return fallback
     body = _TOPIC.sub(' ', text).casefold()
     allowed = set(vocabulary.casefold().split() + focus.replace('|', ' ').split())
@@ -124,27 +134,30 @@ def question(stage: int, language: str, jd: str, answers: list[str], evidence: l
     """Return one stage-specific question; no environment or network access by default."""
     vi = language.lower().startswith('vi')
     if stage == 0:
-        intent = 'introduction'
-        text = ('Bạn có thể giới thiệu ngắn gọn về bản thân và định hướng nghề nghiệp của mình?' if vi else
-                'Could you briefly introduce yourself and your career interests?')
+        return ('Bạn có thể giới thiệu ngắn gọn về bản thân và lý do bạn quan tâm đến vị trí này không?' if vi else
+                'Could you briefly introduce yourself and share why you are interested in this role?')
     elif stage == 1:
-        intent = 'experience'
-        text = ('Trong một dự án gần đây, bạn trực tiếp phụ trách công việc gì?' if vi else
-                'What were you personally responsible for in a recent project?')
+        return ('Trong một dự án hoặc công việc phù hợp, bạn trực tiếp phụ trách phần nào và kết quả ra sao?' if vi else
+                'In a relevant project, what did you personally contribute and what was the outcome?')
     elif stage == 2:
         intent = 'technical problem'
         role = _topics(jd)
         cv = [topic for excerpt in evidence for topic in _topics(excerpt)]
         shared = next((t for t in role if t in cv), None)
-        if role and cv and not shared:
-            text = (f'Với một yêu cầu liên quan đến {role[0]}, bạn sẽ cân nhắc dùng {cv[0]} như thế nào?' if vi else
-                    f'What role, if any, could {cv[0]} play in a task involving {role[0]}?')
+        extra = next((t for t in cv if t not in role), None)
+        if role and extra:
+            target = shared or role[0]
+            text = (f'Trong một bài toán liên quan đến {target}, bạn sẽ cân nhắc dùng {extra} như thế nào?' if vi else
+                    f'In a problem involving {target}, what role, if any, could {extra} play?')
         else:
             topic = shared or next(iter(role or cv), 'kỹ thuật' if vi else 'a technical requirement')
             text = (f'Bạn sẽ giải quyết một bài toán liên quan đến {topic} như thế nào?' if vi else
                     f'How would you approach a problem involving {topic}?')
     elif stage == 3:
-        latest = answers[-1] if answers and not _UNSAFE.search(answers[-1]) else ''
+        contaminated = bool(answers and unsafe_context(answers[-1]))
+        latest = answers[-1] if answers and not contaminated else ''
+        if contaminated:
+            live = False
         topics = _topics(latest)
         if _GAP.search(latest):
             intent = 'learning follow-up'
@@ -161,9 +174,8 @@ def question(stage: int, language: str, jd: str, answers: list[str], evidence: l
             text = (f'Bạn sẽ dùng chỉ số nào để kiểm tra hiệu quả của {target}?' if vi else
                     f'Which metric would you use to evaluate the performance of {target}?')
     elif stage == 4:
-        intent = 'closing'
-        text = ('Trước khi kết thúc, bạn có câu hỏi nào về vị trí này không?' if vi else
-                'Before we finish, what questions do you have about the role?')
+        return ('Trước khi kết thúc, bạn muốn bổ sung điều gì về kinh nghiệm hoặc gửi câu hỏi nào về vị trí này cho nhà tuyển dụng không?' if vi else
+                'Before we finish, what would you like to add about your experience or ask about this role?')
     else:
         raise ValueError('stage must be between 0 and 4')
     key = os.getenv('GEMINI_API_KEY', '').strip() if live is True else ''
@@ -180,7 +192,7 @@ def report(turns: list[dict], language: str) -> dict:
     sections = {name: [] for name in ('summary', 'skills', 'experience', 'strengths', 'gaps')}
     for number, turn in enumerate(turns, 1):
         answer = (turn.get('answer') or '').strip()
-        if not answer or _UNSAFE.search(answer):
+        if not answer or unsafe_context(answer):
             continue
         for text in re.split(r'(?<=[.!?])\s+|\n+', answer):
             text = text.strip()

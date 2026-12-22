@@ -57,6 +57,7 @@ class Consent(Input):
 class Answer(Consent):
     answer: str = Field(max_length=2000)
     voice: bool
+    cv_source: Literal['profile', 'room', 'jd'] | None = None
 
 
 async def body(request, model):
@@ -303,6 +304,9 @@ async def approve(request: Request):
 def view(row):
     return {k: row[k] for k in ('title', 'language', 'turns', 'question', 'minutes', 'deadline', 'server_time')} | {
         'expired': expired(row),
+        'cv_source': row['cv_source'],
+        'cv_sources': [source for source, available in (
+            ('profile', row['has_profile_cv']), ('room', bool(row['cv'])), ('jd', True)) if available],
         'complete': row['report'] is not None,
         'voice_remaining': max(0, row['voice_quota'] - row['voice_used']),
         'ai_remaining': max(0, row['ai_quota'] - row['ai_used']),
@@ -315,7 +319,8 @@ def expired(row):
 
 def transition(c, user_id, session_id, data=None):
     # End, quota edits and concurrent submissions serialize on the same rows.
-    row = c.execute('''SELECT i.*, r.campaign_name AS title, r.closes_at, s.ended_at
+    row = c.execute('''SELECT i.*, r.campaign_name AS title, r.closes_at, s.ended_at,
+        EXISTS(SELECT FROM auth_accounts a WHERE a.id=r.candidate_id AND a.profile_cv<>'') AS has_profile_cv
         FROM web_session_previews s JOIN web_room_previews r ON r.id=s.room_id
         JOIN web_interviews i ON i.room_id=r.id
         WHERE s.id=%s AND r.candidate_id=%s AND r.revoked_at IS NULL
@@ -348,35 +353,45 @@ def transition(c, user_id, session_id, data=None):
     if row['question']:
         turns.append({'question': row['question'], 'answer': data.answer})
     stage = len(turns)
+    if stage == 0:
+        source = data.cv_source or 'jd'
+        if (source == 'profile' and not row['has_profile_cv']) or (source == 'room' and not row['cv']):
+            raise HTTPException(409, 'CV is no longer available')
+        row['cv_source'] = source
+    elif data.cv_source is not None:
+        raise HTTPException(409, 'CV selection is fixed after starting')
     if stage == 5:
         row['question'] = None
         row['report'] = interview_engine.report(turns, row['language'])
         c.execute('UPDATE web_session_previews SET ended_at=now() WHERE id=%s', (session_id,))
     else:
-        live = (row['ai_used'] < row['ai_quota'] and os.getenv('INTERVIEW_LIVE') == 'true'
+        live = (stage in (2, 3) and not (stage == 3 and interview_engine.unsafe_context(turns[-1]['answer']))
+                and row['ai_used'] < row['ai_quota'] and os.getenv('INTERVIEW_LIVE') == 'true'
                 and bool(os.getenv('GEMINI_API_KEY')))
         evidence = []
         # Only the first technical question needs CV evidence. The next follows
         # the candidate's answer, which must not be sent to the embedding API.
-        if stage == 2:
-            cv = c.execute('SELECT profile_cv FROM auth_accounts WHERE id=%s', (user_id,)).fetchone()['profile_cv']
-            if cv or row['cv']:
+        if stage == 2 and row['cv_source'] in ('profile', 'room'):
+            personal = row['cv_source'] == 'profile'
+            cv = (c.execute('SELECT profile_cv FROM auth_accounts WHERE id=%s', (user_id,)).fetchone()['profile_cv']
+                  if personal else row['cv'])
+            if cv:
                 c.execute('SET LOCAL search_path = public, extensions')
                 # Profile text is editable. Never reuse or retain its vectors in the immutable room cache.
-                with c.transaction(force_rollback=bool(cv)):
-                    if cv and live and c.execute("SELECT to_regclass('web_cv_vectors') AS tbl").fetchone()['tbl']:
+                with c.transaction(force_rollback=personal):
+                    if personal and live and c.execute("SELECT to_regclass('web_cv_vectors') AS tbl").fetchone()['tbl']:
                         c.execute('DELETE FROM web_cv_vectors WHERE room_id=%s', (row['room_id'],))
-                    evidence = interview_rag.retrieve(c, row['room_id'], cv or row['cv'], row['jd'], live=live)
+                    evidence = interview_rag.retrieve(c, row['room_id'], cv, row['jd'], live=live)
         row['question'] = interview_engine.question(stage, row['language'], row['jd'],
             [t['answer'] for t in turns], evidence, live=live)
         row['ai_used'] += int(live)
     # The first question must be available before the candidate's clock starts.
     row.update(c.execute('''UPDATE web_interviews SET consent_at=coalesce(consent_at,now()),turns=%s,
-        question=%s,ai_used=%s,report=%s,
+        question=%s,ai_used=%s,report=%s,cv_source=%s,
         deadline=coalesce(deadline, least(%s,clock_timestamp()+make_interval(mins=>minutes)))
         WHERE room_id=%s RETURNING deadline,clock_timestamp() AS server_time''',
         (Jsonb(turns), row['question'], row['ai_used'], Jsonb(row['report']) if row['report'] else None,
-         row['closes_at'], row['room_id'])).fetchone())
+         row['cv_source'], row['closes_at'], row['room_id'])).fetchone())
     return view(row)
 
 

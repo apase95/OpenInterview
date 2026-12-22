@@ -97,6 +97,26 @@ main {
 .secondary {
   background: var(--oi-raised);
 }
+.invitation {
+  width: min(420px, 92vw);
+  margin: auto;
+  padding: 28px;
+  border-radius: 18px;
+  border: 1px solid var(--oi-border-accent);
+  color: inherit;
+  background: var(--oi-raised);
+  text-align: left;
+  font-size: 14px;
+}
+.invitation::backdrop { background: #090513aa; }
+.invitation label { display: block; margin: 24px 0; }
+.invitation input {
+  display: block; width: 100%; margin-top: 8px; padding: 12px;
+  color: inherit; background: transparent; border-radius: 8px;
+  border: 1px solid var(--oi-border-accent);
+}
+.invitation a { display: block; margin-top: 20px; text-align: center; color: var(--oi-accent); }
+.invitation .button { min-width: 0; padding-inline: 14px; }
 .preview {
   border: 1px solid var(--oi-border-accent);
   border-radius: 24px;

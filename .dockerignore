@@ -26,6 +26,9 @@ app/local-voice/**
 !backend/workspace.py
 !backend/interview*.py
 !backend/migrations/004_interviews.sql
+!backend/migrations/006_role_trials.sql
+!backend/migrations/007_attempt_limits.sql
+!backend/migrations/008_profile.sql
 !backend/migrations/003_web_access.sql
 !backend/migrations/002_auth.sql
 !backend/config.py

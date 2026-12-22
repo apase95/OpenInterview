@@ -62,7 +62,8 @@ class ContainerSmoke(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         page = (root / 'app/page.tsx').read_text()
         self.assertIn('<Header', page)
-        self.assertIn('AI leads a short interview. Recruiters review the evidence.', page)
+        self.assertIn('AI leads a short interview. Recruiters review the evidence', page)
+        self.assertIn('<Invitation />', page)
         self.assertNotIn('#invitation', page)
         css = (root / 'app/globals.css').read_text()
         self.assertIn('@theme', css)

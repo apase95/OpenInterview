@@ -184,6 +184,11 @@
   padding-top: 20px;
   font-size: 13px;
 }
+.roomRow > div + div {
+  border-top: 1px solid var(--border);
+  margin-top: 16px;
+  padding-top: 16px;
+}
 .roomRow p {
   margin: 0 0 17px;
 }
@@ -536,6 +541,11 @@ aside.panel > h2 {
 .joinFooter p {
   font-size: 12px;
   margin: 0;
+}
+.countdown {
+  color: var(--oi-accent-strong);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .interview {
   max-width: none;

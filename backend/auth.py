@@ -39,6 +39,9 @@ JWKS = 'https://www.googleapis.com/oauth2/v3/certs'
 MIGRATION = Path(__file__).with_name('migrations') / '002_auth.sql'
 WEB_MIGRATION = Path(__file__).with_name('migrations') / '003_web_access.sql'
 INTERVIEW_MIGRATION = WEB_MIGRATION.with_name('004_interviews.sql')
+TRIAL_MIGRATION = WEB_MIGRATION.with_name('006_role_trials.sql')
+LIMIT_MIGRATION = WEB_MIGRATION.with_name('007_attempt_limits.sql')
+PROFILE_MIGRATION = WEB_MIGRATION.with_name('008_profile.sql')
 router = APIRouter(prefix='/auth')
 
 
@@ -127,26 +130,20 @@ def connect():
                           row_factory=dict_row)
 
 
-# Bind the recorded migration version to the exact SQL file bytes.
-def checksum():
-    return hashlib.sha256(MIGRATION.read_bytes()).hexdigest()
-
-
 # Reject three admin flags and require the recorded checksum. This is not a full
 # privilege audit; inherited grants and schema permissions still need review.
 def check(connection):
     role = connection.execute('SELECT rolsuper OR rolcreatedb OR rolcreaterole AS admin FROM pg_roles WHERE rolname=current_user').fetchone()
     if not role or role['admin']:
         raise ValueError('Use a non-admin application DB role')
-    row = connection.execute('SELECT sha256 FROM auth_migrations WHERE version=1').fetchone()
-    if not row or row['sha256'] != checksum():
-        raise ValueError('Run explicit auth migration; checksum must match')
-    web = connection.execute('SELECT sha256 FROM auth_migrations WHERE version=2').fetchone()
-    if not web or web['sha256'] != hashlib.sha256(WEB_MIGRATION.read_bytes()).hexdigest():
-        raise ValueError('Run explicit web access migration; checksum must match')
-    interviews = connection.execute('SELECT sha256 FROM auth_migrations WHERE version=3').fetchone()
-    if not interviews or interviews['sha256'] != hashlib.sha256(INTERVIEW_MIGRATION.read_bytes()).hexdigest():
-        raise ValueError('Run explicit interview migration; checksum must match')
+    applied = {r['version']: r['sha256'] for r in connection.execute('SELECT version,sha256 FROM auth_migrations')}
+    for version, source in migrations():
+        if applied.get(version) != hashlib.sha256(source.read_bytes()).hexdigest():
+            raise ValueError('Run explicit migration; checksum must match')
+
+
+def migrations():
+    return enumerate((MIGRATION, WEB_MIGRATION, INTERVIEW_MIGRATION, TRIAL_MIGRATION, LIMIT_MIGRATION, PROFILE_MIGRATION), 1)
 
 
 # Serialize explicit migration attempts with a transaction-scoped advisory lock.
@@ -159,7 +156,7 @@ def migrate(connection):
         connection.execute('SELECT pg_advisory_xact_lock(704193002)')
         connection.execute('CREATE TABLE IF NOT EXISTS auth_migrations (version integer PRIMARY KEY, sha256 text NOT NULL)')
         changed = False
-        for version, source in ((1, MIGRATION), (2, WEB_MIGRATION), (3, INTERVIEW_MIGRATION)):
+        for version, source in migrations():
             digest = hashlib.sha256(source.read_bytes()).hexdigest()
             row = connection.execute('SELECT sha256 FROM auth_migrations WHERE version=%s', (version,)).fetchone()
             if row:
@@ -199,10 +196,13 @@ class Store:
     def login(self, s, claims, token, old):
         """Upsert issuer/subject identity and replace the presented old session."""
         def action(c):
-            account = c.execute('''INSERT INTO auth_accounts (id,issuer,subject,email,name)
-                VALUES (%s,%s,%s,%s,%s) ON CONFLICT (issuer,subject)
-                DO UPDATE SET email=EXCLUDED.email,name=EXCLUDED.name RETURNING id''',
-                (uuid.uuid4(), ISSUER, claims['sub'], claims['email'], claims.get('name'))).fetchone()
+            picture = claims.get('picture')
+            if not isinstance(picture, str) or not re.fullmatch(r'https://lh[0-9]+\.googleusercontent\.com/[^\s]{1,2000}', picture):
+                picture = None
+            account = c.execute('''INSERT INTO auth_accounts (id,issuer,subject,email,name,picture)
+                VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT (issuer,subject)
+                DO UPDATE SET email=EXCLUDED.email,name=EXCLUDED.name,picture=EXCLUDED.picture RETURNING id''',
+                (uuid.uuid4(), ISSUER, claims['sub'], claims['email'], claims.get('name'), picture)).fetchone()
             if old:
                 c.execute('DELETE FROM auth_sessions WHERE token_hash=%s', (s.digest('session', old),))
             c.execute("INSERT INTO auth_sessions VALUES (%s,%s,now()+%s*interval '1 second')",
@@ -212,7 +212,7 @@ class Store:
     def session(self, s, token):
         """Resolve an unexpired session and current account role, or return no row."""
         def action(c):
-            row = c.execute('''SELECT a.id,a.email,a.name,a.role FROM auth_sessions s
+            row = c.execute('''SELECT a.id,a.email,coalesce(a.display_name,a.name) AS name,a.picture,a.role FROM auth_sessions s
                 JOIN auth_accounts a ON a.id=s.account_id WHERE s.token_hash=%s AND s.expires_at>now()''',
                 (s.digest('session', token),)).fetchone()
             if row:

@@ -1,0 +1,153 @@
+.bar[data-compact="true"] {
+  height: 56px;
+}
+
+.bar .actions,
+.links {
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+}
+.bar .actions {
+  margin-left: auto;
+  gap: 12px;
+}
+.links {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 28px;
+}
+.actions > button,
+.account .avatar {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+}
+.links a,
+.signIn,
+.signOut {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+}
+.links a {
+  position: relative;
+  padding: 0;
+  color: var(--oi-muted);
+}
+.links a:hover { color: var(--oi-accent); }
+.signIn:hover,
+.signOut:hover {
+  background: var(--oi-hover);
+  color: var(--oi-accent-strong);
+}
+.links a[aria-current="page"] {
+  color: var(--oi-accent);
+  text-shadow: 0 0 12px color-mix(in srgb, currentColor 50%, transparent);
+}
+.links a[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 3px;
+  height: 2px;
+  background: currentColor;
+  box-shadow: 0 0 6px currentColor, 0 1px 14px currentColor;
+}
+.account .avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.profile {
+  width: min(500px, 94vw);
+  margin: auto;
+  padding: 0;
+  border: none;
+  border-radius: 14px;
+  max-height: 92dvh;
+  background: var(--oi-panel);
+  color: var(--oi-fg);
+  text-align: left;
+  font-size: 14px;
+}
+.profile::backdrop { background: #090513aa; }
+.profile form { margin: 0; }
+.profile fieldset { min-width: 0; }
+.profile .email { margin: 4px 0 22px; overflow-wrap: anywhere; }
+.profile h2 { font-size: 22px; }
+.profile p { color: var(--oi-muted); line-height: 1.5; margin-block: 12px; }
+.profile input[type="file"]::file-selector-button { cursor: pointer; color: var(--oi-accent); margin-right: 12px; }
+.signIn {
+  padding: 0 6px;
+  white-space: nowrap;
+}
+.account {
+  position: relative;
+}
+.account button {
+  cursor: pointer;
+}
+.account button:focus-visible {
+  outline: 2px solid var(--oi-focus);
+  outline-offset: 3px;
+}
+.account .avatar {
+  background: var(--oi-primary);
+  color: var(--oi-on-primary);
+  font-weight: 600;
+}
+.avatar:hover,
+.avatar[aria-expanded="true"] {
+  background: var(--oi-primary-hover);
+}
+.panel {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(292px, 85vw);
+  max-height: calc(100dvh - 80px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 16px;
+  border: 1px solid var(--oi-border-strong);
+  border-radius: 14px;
+  background: var(--oi-surface);
+  box-shadow: 0 12px 32px var(--oi-glow);
+  line-height: 1.5;
+}
+.panel span {
+  display: block;
+  margin-top: 6px;
+  color: var(--oi-muted);
+  font-size: 13px;
+}
+.panel [role="alert"] {
+  color: var(--oi-danger-fg);
+}
+.signOut {
+  width: 100%;
+  margin-top: 14px;
+  background: var(--oi-raised);
+}
+
+@media (max-width: 740px) {
+  nav.bar[data-compact] {
+    height: auto;
+    min-height: 56px;
+    flex-wrap: wrap;
+    padding-block: 10px;
+  }
+  .links {
+    position: static;
+    transform: none;
+    order: 1;
+    flex-basis: 100%;
+    justify-content: center;
+  }
+}

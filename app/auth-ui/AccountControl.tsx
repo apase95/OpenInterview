@@ -1,23 +1,28 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useId, useRef, useState } from "react";
+import Profile from "./Profile";
+import ThemeToggle from "../components/theme-toggle";
+import s from "../components/navbar.module.css";
 
 type Account = {
   user: {
     email: string;
     id: string;
     name?: string | null;
+    picture?: string | null;
     grants?: { permission: string; campaign_id: string | null }[];
   };
   csrf_token: string;
 };
 
-export default function AccountControl() {
+type ActiveWorkspace = "/roles" | "/hr" | "/admin" | null;
+
+export default function AccountControl({ active }: { active: ActiveWorkspace }) {
   const [account, setAccount] = useState<Account | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   useEffect(() => {
-    let active = true;
+    let mounted = true;
     void fetch("/api/auth/me", {
       credentials: "same-origin",
       cache: "no-store",
@@ -25,7 +30,7 @@ export default function AccountControl() {
       .then(async (response) => (response.ok ? response.json() : null))
       .then((value) => {
         if (
-          active &&
+          mounted &&
           typeof value?.user?.email === "string" &&
           typeof value?.csrf_token === "string"
         )
@@ -33,11 +38,113 @@ export default function AccountControl() {
       })
       .catch(() => {});
     return () => {
-      active = false;
+      mounted = false;
     };
   }, []);
+  return (
+    <AccountNavigation
+      account={account}
+      active={active}
+      onSignedOut={() => setAccount(null)}
+    />
+  );
+}
+
+export function AccountNavigation({
+  account,
+  active,
+  onSignedOut,
+}: {
+  account: Account | null;
+  active: ActiveWorkspace;
+  onSignedOut: () => void;
+}) {
+  const grants = account?.user.grants ?? [];
+  const workspaces = [{ href: "/roles", label: "Candidate" }];
+  if (grants.some((g) => g.permission === "hr"))
+    workspaces.push({ href: "/hr", label: "HR" });
+  if (grants.some((g) => g.permission === "admin"))
+    workspaces.push({ href: "/admin", label: "Admin" });
+  const links = active
+    ? workspaces
+    : workspaces.filter(({ href }) => href !== "/roles");
+  return (
+    <>
+      {links.length > 0 && (
+        <ul className={s.links}>
+          {links.map(({ href, label }) => (
+            <li key={href}>
+              <Link
+                href={href}
+                aria-current={active === href ? "page" : undefined}
+              >
+                {label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className={s.actions}>
+        <ThemeToggle />
+        {account ? (
+          <AccountMenu
+            account={account}
+            permissions={workspaces.map(({ label }) => label).join(", ")}
+            onSignedOut={onSignedOut}
+          />
+        ) : (
+          <a className={s.signIn} href="/login">
+            Sign in
+          </a>
+        )}
+      </div>
+    </>
+  );
+}
+
+function AccountMenu({
+  account,
+  permissions,
+  onSignedOut,
+}: {
+  account: Account;
+  permissions: string;
+  onSignedOut: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const container = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const { email, picture } = account.user;
+  const [name, setName] = useState(account.user.name);
+  const [editing, setEditing] = useState(false);
+  const [broken, setBroken] = useState(false);
+  const displayName = (typeof name === "string" && name.trim()) || email;
+
+  useEffect(() => {
+    if (!open) return;
+    function dismissOutside(event: Event) {
+      if (!container.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      trigger.current?.focus();
+    }
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("focusin", dismissOutside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("focusin", dismissOutside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+
   async function signout() {
-    if (!account || busy) return;
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
@@ -47,7 +154,7 @@ export default function AccountControl() {
         headers: { "X-CSRF-Token": account.csrf_token },
       });
       if (!response.ok) throw Error();
-      setAccount(null);
+      onSignedOut();
       window.location.replace("/login");
     } catch {
       setError("Could not sign out. Please try again.");
@@ -55,35 +162,37 @@ export default function AccountControl() {
       setBusy(false);
     }
   }
-  if (!account)
-    return (
-      <a
-        className="inline-flex min-h-9 items-center text-sm leading-5 font-normal"
-        href="/login"
-      >
-        Sign in
-      </a>
-    );
   return (
-    <span className="inline-flex items-center gap-2.5 text-sm leading-normal">
-      <span className="max-w-[140px] truncate" title={account.user.email}>
-        {(typeof account.user.name === "string" && account.user.name) ||
-          account.user.email}
-      </span>
-      {account.user.grants?.some((g) => g.permission === "hr") && (
-        <a href="/hr">HR</a>
-      )}
-      {account.user.grants?.some((g) => g.permission === "admin") && (
-        <a href="/admin">Admin</a>
-      )}
+    <div className={s.account} ref={container}>
       <button
-        className="min-h-9 border-0 bg-transparent text-inherit disabled:opacity-55"
-        disabled={busy}
-        onClick={() => void signout()}
+        type="button"
+        className={s.avatar}
+        ref={trigger}
+        aria-label={`Account menu for ${displayName}`}
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen(!open)}
       >
-        Sign out
+        {picture && !broken ? (
+          <img src={picture} width={36} height={36} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+        ) : Array.from(displayName)[0]?.toUpperCase()}
       </button>
-      {error && <span role="alert">{error}</span>}
-    </span>
+      <div id={panelId} className={s.panel} hidden={!open}>
+        <strong>{displayName}</strong>
+        {displayName !== email && <span>{email}</span>}
+        {/*<span>Permissions: {permissions}</span>*/}
+        <button className={s.signOut} type="button" onClick={() => { setOpen(false); setEditing(true); }}>Edit profile</button>
+        <button
+          type="button"
+          className={s.signOut}
+          disabled={busy}
+          onClick={() => void signout()}
+        >
+          {busy ? "Signing out…" : "Sign out"}
+        </button>
+        {error && <span role="alert">{error}</span>}
+      </div>
+      {editing && <Profile email={email} saved={setName} close={() => { setEditing(false); trigger.current?.focus(); }} />}
+    </div>
   );
 }

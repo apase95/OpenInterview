@@ -1,3 +1,4 @@
+import { Invitation } from "./components/invitation";
 import { Header } from "./components/ui";
 
 export default function Home() {
@@ -8,18 +9,16 @@ export default function Home() {
         <section className="hero" aria-labelledby="title">
           <h1 id="title">
             Start with a<br />
-            conversation.
+            conversation
           </h1>
           <p className="subtitle">
-            AI leads a short interview. Recruiters review the evidence.
+            AI leads a short interview. Recruiters review the evidence
           </p>
           <div className="actions">
             <a className="button primary" href="/roles">
               View roles
             </a>
-            <a className="button secondary" href="/roles">
-              I have an invitation
-            </a>
+            <Invitation />
           </div>
         </section>
         <section className="preview" aria-label="Example interview preview">
@@ -35,7 +34,7 @@ export default function Home() {
             />
           </div>
           <div className="preview-row">
-            <span>Interview language: Vietnamese</span>
+            <span>Interview Language: Vietnamese</span>
           </div>
         </section>
       </main>

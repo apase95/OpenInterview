@@ -21,21 +21,20 @@ class Store:
     def run(self, action):
         return auth.store.run(action)
 
+    room_query = '''SELECT r.*, s.id AS session_id,
+        coalesce(s.ended_at, CASE WHEN i.deadline<=now() THEN i.deadline END) AS ended_at,
+        i.room_id IS NOT NULL AS interview, i.minutes, i.language, r.opens_at<=now() AS ready
+        FROM web_room_previews r LEFT JOIN web_session_previews s ON s.room_id=r.id
+        LEFT JOIN web_interviews i ON i.room_id=r.id
+        WHERE candidate_id=%s AND revoked_at IS NULL AND closes_at>now()'''
+
     def rooms(self, user):
-        return self.run(lambda c: c.execute('''SELECT r.*, s.id AS session_id, s.ended_at,
-            r.opens_at <= now() AS ready FROM web_room_previews r
-            LEFT JOIN web_session_previews s ON s.room_id=r.id
-            WHERE candidate_id=%s AND revoked_at IS NULL AND closes_at>now()
-            ORDER BY opens_at, r.id LIMIT 100''', (user['id'],)).fetchall())
+        return self.run(lambda c: c.execute(self.room_query + '''
+            ORDER BY ended_at NULLS FIRST, opens_at DESC, campaign_name, r.id LIMIT 100''', (user['id'],)).fetchall())
 
     def room(self, user, room_id):
         def action(c):
-            row = c.execute('''SELECT r.*, s.id AS session_id, s.ended_at,
-                EXISTS(SELECT FROM web_interviews i WHERE i.room_id=r.id) AS interview,
-                r.opens_at <= now() AS ready FROM web_room_previews r
-                LEFT JOIN web_session_previews s ON s.room_id=r.id
-                WHERE r.id=%s AND candidate_id=%s AND revoked_at IS NULL AND closes_at>now()''',
-                (room_id, user['id'])).fetchone()
+            row = c.execute(self.room_query + ' AND r.id=%s', (user['id'], room_id)).fetchone()
             if not row:
                 raise HTTPException(404, 'Room unavailable')
             return row
@@ -49,6 +48,9 @@ class Store:
                 FOR UPDATE''', (room_id, user['id'])).fetchone()
             if not room:
                 raise HTTPException(404, 'Room unavailable')
+            if c.execute('SELECT 1 FROM web_interviews WHERE room_id=%s AND deadline<=clock_timestamp()',
+                         (room_id,)).fetchone():
+                raise HTTPException(409, 'Attempt expired')
             if not room['ready']:
                 raise HTTPException(409, 'Not available yet')
             return c.execute('''INSERT INTO web_session_previews(id,room_id) VALUES (%s,%s)
@@ -84,9 +86,11 @@ class Store:
 
     def admin(self):
         def action(c):
-            accounts = c.execute('SELECT id,email,name,role FROM auth_accounts ORDER BY email LIMIT 100').fetchall()
-            grants = c.execute('''SELECT id,account_id,permission,campaign_id,granted_by,
-                created_at,confirmed_at,revoked_at FROM web_access_grants ORDER BY created_at DESC LIMIT 100''').fetchall()
+            accounts = c.execute('SELECT id,email,coalesce(display_name,name) AS name,role FROM auth_accounts ORDER BY email LIMIT 100').fetchall()
+            grants = c.execute('''SELECT id,account_id,permission,campaign_id,granted_by,revoked_by,
+                created_at,confirmed_at,revoked_at FROM web_access_grants
+                WHERE account_id=ANY(%s::uuid[]) OR id IN (SELECT id FROM web_access_grants ORDER BY created_at DESC LIMIT 100)
+                ORDER BY created_at DESC''', ([a['id'] for a in accounts],)).fetchall()
             return {'users': accounts, 'grants': grants, 'database': 'reachable',
                     'jobs': 'unknown', 'checked_at': datetime.now(timezone.utc)}
         return self.run(action)

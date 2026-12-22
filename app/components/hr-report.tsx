@@ -9,8 +9,8 @@ export function InterviewReport({ id, report, language, turns }: {
 }) {
   const turnId = (turn: number) => `room-${id}-turn-${turn}`;
   return (
-    <details className={s.disclosure}>
-      <summary>Review report</summary>
+    <section>
+      <h3>Interview report</h3>
       <p>Check each finding against the interview. Missing evidence does not imply low ability.</p>
       {sections.map((section) => (
         <section key={section}>
@@ -33,6 +33,6 @@ export function InterviewReport({ id, report, language, turns }: {
           <p lang={language} className={s.preserve}>{answer}</p>
         </div>
       ))}
-    </details>
+    </section>
   );
 }

@@ -142,8 +142,10 @@ async def workspace_boundary(request: Request, call_next):
     if not request.url.path.startswith('/workspace/'):
         return await call_next(request)
     limit = 2048
-    if request.url.path == '/workspace/interviews':
+    if request.url.path in ('/workspace/interviews', '/workspace/profile'):
         limit = 1_500_000
+    elif request.url.path.startswith('/workspace/admin/trials/'):
+        limit = 128000
     elif request.url.path.startswith('/workspace/interviews/'):
         limit = 32768
     body = bytearray()

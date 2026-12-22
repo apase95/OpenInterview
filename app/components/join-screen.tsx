@@ -2,16 +2,22 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, careers, Room, Session, schedule } from "./api";
+import {
+  api,
+  ApiError,
+  careers,
+  formatInterviewDetails,
+  Room,
+  Session,
+  schedule,
+} from "./api";
 import { Badge, Header, Icon, PageTitle } from "./ui";
 import s from "./workspace.module.css";
 import { ErrorNotice, errorText } from "./candidate-common";
 
-type JoinRoom = Room & { interview?: boolean };
-
 export function JoinScreen({ id }: { id: string }) {
   const router = useRouter();
-  const [room, setRoom] = useState<JoinRoom | null>(null);
+  const [room, setRoom] = useState<Room | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [ack, setAck] = useState(false);
@@ -30,7 +36,7 @@ export function JoinScreen({ id }: { id: string }) {
   };
   useEffect(() => {
     mounted.current = true;
-    api<JoinRoom>(`/rooms/${encodeURIComponent(id)}`)
+    api<Room>(`/rooms/${encodeURIComponent(id)}`)
       .then((value) => {
         if (mounted.current) setRoom(value);
       })
@@ -96,7 +102,7 @@ export function JoinScreen({ id }: { id: string }) {
     }
   }
   async function join() {
-    if (!ack || busy) return;
+    if (!ack || busy || !room?.ready || room.ended_at) return;
     setBusy(true);
     setError("");
     stop();
@@ -111,7 +117,11 @@ export function JoinScreen({ id }: { id: string }) {
           : `/sessions/${session.id}/interview`,
       );
     } catch (e) {
-      setError(errorText(e));
+      setError(
+        e instanceof ApiError && e.status === 409 && room.interview
+          ? "This room is unavailable. Return to your rooms to check its status."
+          : errorText(e),
+      );
       setBusy(false);
     }
   }
@@ -145,7 +155,11 @@ export function JoinScreen({ id }: { id: string }) {
                 <Icon name="clock" />
                 <div>
                   <strong>{schedule(room)}</strong>
-                  {!room.interview && <p>Interview language: Vietnamese</p>}
+                  <p>
+                    {room.interview
+                      ? formatInterviewDetails(room)
+                      : "Interview language: Vietnamese"}
+                  </p>
                 </div>
               </div>
               <div className={s.waiting}>
@@ -285,8 +299,9 @@ export function JoinScreen({ id }: { id: string }) {
                 <div className={s.joinFooter}>
                   {room.interview ? (
                     <p>
-                      Joining does not start a question or turn on your
-                      microphone.
+                      One attempt per room. Joining won’t turn on your
+                      microphone. Select Start interview to start the timer.
+                      Rejoining won’t reset it.
                     </p>
                   ) : (
                     <p>

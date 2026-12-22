@@ -184,7 +184,7 @@ def main():
                             (f'http://127.0.0.1:{port}/login', f'127.0.0.1:{port}', 200),
                             (f'http://127.0.0.1:{port}/signup', f'127.0.0.1:{port}', 200, 'Continue with Google'),
                             (f'http://127.0.0.1:{port}/api/auth/proxy-smoke?probe=1', f'127.0.0.1:{port}', 200, 'synthetic-auth-proxy')])
-        for text in ('Start with a', 'conversation.', 'View roles', 'I have an invitation', 'Voice interview', '/images/robot.svg'):
+        for text in ('Start with a', 'conversation', 'View roles', 'I have an invitation', 'Voice interview', '/images/robot.svg'):
             assert text in html, text
         for text in ('>Example<', 'AI is speaking', '>Voice interviews in Vietnamese<', 'waveform'):
             assert text not in html, text

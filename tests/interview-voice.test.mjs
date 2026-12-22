@@ -3,8 +3,17 @@ import { test } from "node:test";
 import { load } from "./render-ui.mjs";
 
 const { voiceTurn, supportsVoice } = load("app/components/interview-voice.ts");
+const { watchInterviewDeadline } = load(
+  "app/components/interview-conversation.tsx",
+);
 
-function setup(t, reserve = () => Response.json({ voice_remaining: 0 })) {
+const reservation = {
+  voice_remaining: 0,
+  server_time: "2026-01-01T00:00:00Z",
+  deadline: "2026-01-01T00:00:05Z",
+};
+
+function setup(t, reserve = () => Response.json(reservation)) {
   const calls = [];
   const controller = new AbortController();
   let prompt;
@@ -46,14 +55,18 @@ function setup(t, reserve = () => Response.json({ voice_remaining: 0 })) {
     calls.push("reserve");
     return reserve();
   });
-  const run = () =>
+  const run = (onReserved) =>
     voiceTurn(
       "/interviews/test",
       2,
       "Xin chào",
       "vi",
       controller.signal,
-      (remaining) => calls.push(remaining),
+      Date.now() + 60000,
+      (remaining, deadline) => {
+        calls.push(remaining);
+        onReserved?.(deadline);
+      },
       () => calls.push("listening"),
     );
   return {
@@ -119,6 +132,62 @@ test("cancelled playback cannot open the microphone on a late end event", async 
   ctx.prompt.onend();
   await assert.rejects(draft);
   assert.deepEqual(ctx.calls, ["reserve", 0, "speak", "cancel"]);
+});
+
+test("an expired reservation never starts playback", async (t) => {
+  const ctx = setup(t, () =>
+    Response.json({
+      ...reservation,
+      server_time: reservation.deadline,
+    }),
+  );
+  await assert.rejects(ctx.run(), { status: 410 });
+  assert.deepEqual(ctx.calls, ["reserve"]);
+});
+
+test("a late playback event cannot start the microphone after the server deadline", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1000 });
+  const ctx = setup(t);
+  const draft = ctx.run();
+  await flush();
+  t.mock.timers.tick(5000);
+  ctx.prompt.onend();
+  await assert.rejects(draft, { status: 410 });
+  assert.deepEqual(ctx.calls, ["reserve", 0, "speak", "cancel"]);
+});
+
+test("the countdown stops a live microphone without waiting for a speech event", async (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000 });
+  const ctx = setup(t);
+  Object.assign(window, { setTimeout, clearTimeout });
+  globalThis.document = new EventTarget();
+  t.after(() => delete globalThis.document);
+  let stop;
+  const draft = ctx.run((deadline) => {
+    stop = watchInterviewDeadline(
+      deadline,
+      () => {},
+      () => ctx.controller.abort(),
+    );
+  });
+  await flush();
+  ctx.prompt.onend();
+  t.mock.timers.tick(5000);
+  await assert.rejects(draft);
+  stop();
+  assert.equal(ctx.calls.at(-1), "abort");
+});
+
+test("a late result aborts recognition and cannot become a draft", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1000 });
+  const ctx = setup(t);
+  const draft = ctx.run();
+  await flush();
+  ctx.prompt.onend();
+  t.mock.timers.tick(5000);
+  ctx.mic.onresult({ results: [[{ transcript: "too late" }]] });
+  await assert.rejects(draft, { status: 410 });
+  assert.equal(ctx.calls.at(-1), "abort");
 });
 
 test("microphone errors stop recognition and return control without an answer", async (t) => {

@@ -1,3 +1,14 @@
+export const MAX_PDF_BYTES = 1024 * 1024;
+
+export function readPdf(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1]);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
 export class ApiError extends Error {
   constructor(public status: number) {
     super(
@@ -68,6 +79,20 @@ export async function api<T>(
   return response.json();
 }
 
+export type InterviewDetails = { minutes: number; language: "en" | "vi" };
+
+export function formatInterviewDetails({
+  minutes,
+  language,
+}: InterviewDetails) {
+  return `${minutes} min per interview · ${language === "vi" ? "Vietnamese" : "English"}`;
+}
+
+// Translate the server's remaining time once, independent of browser clock skew.
+export function interviewDeadline(deadline: string, serverTime: string) {
+  return Date.now() + (Date.parse(deadline) - Date.parse(serverTime));
+}
+
 export type Room = {
   id: string;
   role_id: string;
@@ -80,7 +105,7 @@ export type Room = {
   ready: boolean;
   session_id: string | null;
   ended_at: string | null;
-};
+} & (({ interview: true } & InterviewDetails) | { interview: false });
 export type Session = { id: string; room_id: string; ended_at: string | null };
 export const careers = [
   ["ba", "BA", "Business analysis", "branch"],

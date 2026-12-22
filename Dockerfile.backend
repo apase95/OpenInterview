@@ -18,6 +18,6 @@ CMD ["python", "-m", "backend.worker", "--no-env-file"]
 # Render builds the final stage; Compose selects each target explicitly.
 FROM runtime AS api
 COPY --chown=app:app backend/api.py backend/auth.py backend/workspace.py backend/interview*.py ./backend/
-COPY --chown=app:app backend/migrations/002_auth.sql backend/migrations/003_web_access.sql backend/migrations/004_interviews.sql ./backend/migrations/
+COPY --chown=app:app backend/migrations/002_auth.sql backend/migrations/003_web_access.sql backend/migrations/004_interviews.sql backend/migrations/006_role_trials.sql backend/migrations/007_attempt_limits.sql backend/migrations/008_profile.sql ./backend/migrations/
 EXPOSE 8000
 CMD ["sh", "-c", "exec python -m uvicorn backend.api:app --host 0.0.0.0 --port ${PORT:-8000} --no-access-log"]

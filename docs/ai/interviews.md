@@ -3,9 +3,12 @@
 ## Chạy thử trong 5 phút
 
 1. Đăng nhập Google để tạo tài khoản. Người vận hành cấp riêng quyền `hr` cho một campaign và `admin` theo ID đã xác minh. Không cấp quyền dựa trên đường dẫn hoặc người đăng nhập đầu tiên.
+   - Avatar → **Edit profile** cho phép lưu tên hiển thị, chức danh và CV giả lập riêng. Hồ sơ chỉ lưu văn bản đã trích xuất, không lưu PDF. Chọn **Remove CV → Save changes** để xóa. Avatar lấy từ Google khi đăng nhập lại.
+   - Ở câu kỹ thuật đầu tiên, ưu tiên CV hồ sơ hiện tại, sau đó CV phòng rồi JD. Vector của CV hồ sơ không lưu vào cache phòng. Thay đổi CV không sửa câu hỏi hay báo cáo đã tạo.
 2. Mở [HR](https://openinterview-three.vercel.app/hr), chọn campaign, vị trí **AI Engineer**, ngôn ngữ **Vietnamese**, nhập email đã đăng nhập. JD mẫu: `Build Python APIs, retrieve evidence with PostgreSQL and evaluate RAG.` Chọn CV mẫu hoặc bỏ trống. Chỉ dùng dữ liệu giả.
 3. Tạo phòng và chia sẻ link. Phòng mở ngay trong 7 ngày, gắn với một ID tài khoản. Có thể dùng chính tài khoản HR làm ứng viên để demo.
-4. [Admin](https://openinterview-three.vercel.app/admin) có thể cấp 0–5 lượt cho mỗi chế độ. Mặc định cả hai bằng 0. Thay đổi giới hạn không đặt lại số lượt đã dùng.
+4. Hoặc chọn **Request trial** trong Candidate. [Admin](https://openinterview-three.vercel.app/admin) → Requests duyệt 1–5 lượt phỏng vấn (mặc định 1), mỗi lượt là một phòng riêng có 1–30 phút (mặc định 5). Thời hạn mở phòng 1–30 ngày, mặc định 7. Đồng hồ bắt đầu khi có câu hỏi đầu tiên, không dừng khi đóng tab, không vượt thời hạn phòng. Server từ chối câu trả lời và Voice quá hạn.
+   - Mỗi lượt dùng thử mặc định có tối đa 5 câu do AI tạo và 0 câu trả lời Voice. Phòng do HR tạo mặc định cả hai bằng 0. Tab Rooms cho phép điều chỉnh các giới hạn mà không đặt lại số đã dùng. Không cần bật Gemini để thử bằng văn bản.
 5. Mở phòng, đọc thông báo, bắt đầu và trả lời lần lượt: giới thiệu → kinh nghiệm → kỹ thuật → đào sâu → kết thúc. Thử trả lời `Tôi chưa từng dùng Redis` ở câu 3 để xem câu 4 thay đổi. Gửi câu 5 rồi tải lại HR để xem trích dẫn. Kết thúc sớm không tạo báo cáo.
 
 ## Cơ chế và giới hạn

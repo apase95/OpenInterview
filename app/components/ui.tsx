@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import s from "./workspace.module.css";
 import Logo from "./logo";
 import AccountControl from "../auth-ui/AccountControl";
-import ThemeToggle from "./theme-toggle";
+import nav from "./navbar.module.css";
 
 export function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const paths: Record<string, ReactNode> = {
@@ -95,29 +95,34 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
   );
 }
 
+const workspacePaths = {
+  "Candidate workspace": "/roles",
+  "Recruiter workspace": "/hr",
+  "Admin workspace": "/admin",
+  "Welcome to OpenInterview": null,
+  "": null,
+} as const;
+
 export function Header({
   workspace = "Candidate workspace",
   compact = false,
 }: {
-  workspace?: string;
+  workspace?: keyof typeof workspacePaths;
   compact?: boolean;
 }) {
+  const active = compact ? null : workspacePaths[workspace];
   return (
     <header className={s.header}>
       <nav
-        className={s.nav}
-        style={compact ? { height: 56 } : undefined}
+        className={`${s.nav} ${nav.bar}`}
+        data-compact={compact}
         aria-label="Main navigation"
       >
         <Link href="/" aria-label="OpenInterview home">
           <Logo />
         </Link>
-        <span className={s.workspace}>{workspace}</span>
-        <div className={s.navLinks}>
-          <Link href="/roles">Roles</Link>
-          <ThemeToggle />
-          <AccountControl />
-        </div>
+        {!compact && !active && <span className={s.workspace}>{workspace}</span>}
+        <AccountControl active={active} />
       </nav>
     </header>
   );

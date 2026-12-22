@@ -3,7 +3,9 @@
 [Mở website](https://openinterview-three.vercel.app) · [Đăng nhập Google](https://openinterview-three.vercel.app/login) · [Phòng của tôi](https://openinterview-three.vercel.app/roles)
 
 - Ứng viên đăng nhập để xem phòng được gán. **No room assigned** nghĩa là tài khoản chưa được mời vào phòng.
-- HR và Admin xem dữ liệu theo quyền. Phỏng vấn AI và Voice chưa mở trên production.
+- [HR](https://openinterview-three.vercel.app/hr) tạo phòng, nhập JD, chọn CV mẫu và gán tài khoản đã đăng nhập. [Admin](https://openinterview-three.vercel.app/admin) duyệt quota riêng cho từng phòng.
+- Phỏng vấn gồm 5 câu bằng tiếng Việt hoặc tiếng Anh. HR xem trích dẫn từ câu trả lời, không có điểm hay quyết định tuyển dụng tự động.
+- [Demo và kết quả đánh giá](docs/ai/interviews.md): không cần API key để chạy. Gemini và pgvector là tùy chọn; Voice dùng trình duyệt sau khi được duyệt.
 - Chỉ sử dụng dữ liệu thử nghiệm, không tải lên CV thật.
 
 ## Production

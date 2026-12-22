@@ -141,10 +141,15 @@ app.middleware('http')(auth_boundary)
 async def workspace_boundary(request: Request, call_next):
     if not request.url.path.startswith('/workspace/'):
         return await call_next(request)
+    limit = 2048
+    if request.url.path == '/workspace/interviews':
+        limit = 1_500_000
+    elif request.url.path.startswith('/workspace/interviews/'):
+        limit = 32768
     body = bytearray()
     async for chunk in request.stream():
         body.extend(chunk)
-        if len(body) > 2048:
+        if len(body) > limit:
             return JSONResponse({'detail': 'Body too large'}, status_code=413,
                                 headers={'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer'})
     request._body = bytes(body)
@@ -155,6 +160,8 @@ async def workspace_boundary(request: Request, call_next):
 
 from backend.workspace import router as workspace_router
 app.include_router(workspace_router)
+from backend.interviews import router as interview_router
+app.include_router(interview_router)
 
 
 # %%

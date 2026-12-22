@@ -51,7 +51,7 @@ def main():
     try:
         docker('volume', 'create', name)
         docker('run', '-d', '--name', name, '--mount', f'type=volume,src={name},dst=/var/lib/postgresql/data',
-               '-e', 'POSTGRES_PASSWORD=synthetic-admin', '-p', '127.0.0.1::5432', 'postgres:16.11-alpine')
+               '-e', 'POSTGRES_PASSWORD=synthetic-admin', '-p', '127.0.0.1::5432', 'pgvector/pgvector:pg16')
         port = docker('port', name, '5432/tcp').rsplit(':', 1)[1]
         admin = dict(host='127.0.0.1', port=port, user='postgres', password='synthetic-admin', dbname='postgres', connect_timeout=1)
         wait(admin)
@@ -59,6 +59,8 @@ def main():
         with psycopg.connect(**admin, autocommit=True) as c:
             c.execute("CREATE ROLE synthetic_auth LOGIN PASSWORD 'synthetic-app' NOSUPERUSER NOCREATEDB NOCREATEROLE")
             c.execute('CREATE DATABASE auth_test OWNER synthetic_auth')
+        with psycopg.connect(**{**admin, 'dbname': 'auth_test'}) as c:
+            c.execute('CREATE EXTENSION vector')
         values = dict(APP_ENV='test', APP_ORIGIN='https://example.test',
                       GOOGLE_OAUTH_REDIRECT_URI='https://example.test/auth/google/callback',
                       GOOGLE_OAUTH_CLIENT_ID='synthetic-client', GOOGLE_OAUTH_CLIENT_SECRET='synthetic-secret',
@@ -85,6 +87,8 @@ def main():
                 assert auth.migrate(c) is True
                 assert auth.migrate(c) is False
                 auth.check(c)
+            with auth.connect() as c:
+                c.execute(auth.MIGRATION.with_name('005_vectors.sql').read_text())
             # Checksum mismatch refuses without changing any existing auth data.
             with tempfile.TemporaryDirectory(prefix='oi-auth-proof-') as directory:
                 source = Path(directory) / 'changed.sql'
@@ -157,6 +161,8 @@ def main():
             with auth.connect() as c:
                 c.execute('UPDATE web_access_grants SET confirmed_at=now() WHERE id=%s', (grant_id,))
             assert store.session(s, fresh)['grants'] == [{'permission': 'hr', 'campaign_id': 'scope-one'}]
+            from tests.verify_interviews import verify
+            verify(s, fresh)
             with auth.connect() as c:
                 c.execute('UPDATE web_access_grants SET revoked_at=now() WHERE id=%s', (grant_id,))
             assert store.session(s, fresh)['grants'] == []

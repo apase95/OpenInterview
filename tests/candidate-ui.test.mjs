@@ -34,3 +34,11 @@ test("Home restores specified copy and both calls to action reach assigned rooms
   assert.doesNotMatch(html, /#invitation/);
   assert.equal((html.match(/href="\/roles"/g) || []).length, 3);
 });
+test("Assigned interview sessions load in text mode without preview audio controls", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(InterviewScreen, { id: "session-two", interview: true }),
+  );
+  assert.match(html, /Loading interview/);
+  assert.match(html, /End interview/);
+  assert.doesNotMatch(html, /Mute microphone|Mute speaker|VOICE INTERVIEW/);
+});

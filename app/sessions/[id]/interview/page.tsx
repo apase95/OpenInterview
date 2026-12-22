@@ -12,5 +12,7 @@ export default async function Page({
     `/sessions/${id}/interview`,
   );
   if (session.ended_at) redirect("/roles?ended=1");
-  return <InterviewScreen id={id} />;
+  return (
+    <InterviewScreen key={id} id={id} interview={session.interview === true} />
+  );
 }

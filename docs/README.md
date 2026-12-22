@@ -7,7 +7,7 @@
 - [Terraform, GitHub Secrets và phát hành](deployment.md)
 - [Kiểm thử AI và Voice](ai/verification.md) · [Quy ước đóng góp](contributing/conventions.md)
 
-## MVP dự kiến
+## MVP · [Hướng dẫn demo và đánh giá](ai/interviews.md)
 
 - Admin kiêm HR: nhập JD, tạo phòng, gửi link mời, xét duyệt Voice và tự cấp hạn mức.
 - Ứng viên: phỏng vấn bằng văn bản mặc định, chọn tiếng Việt hoặc tiếng Anh. Chỉ dùng mic khi được duyệt và đồng ý.
@@ -17,8 +17,8 @@
 
 ## Việc tiếp theo
 
-- [ ] **Hạ tầng:** tạo workspace HCP, cấp secrets và duyệt Terraform lần đầu sau khi xác nhận gói miễn phí.
-- [ ] **Triển khai:** cấu hình PostgreSQL và OAuth, duyệt phát hành rồi đăng nhập thử trên tên miền thật.
-- [ ] **Phỏng vấn văn bản:** nối Controller với Gemini, quản lý phòng, quyền, hạn mức và lưu lượt trả lời theo công ty.
-- [ ] **CV và báo cáo:** thêm truy xuất theo JD, kiểm tra bằng chứng và so sánh với cách đưa toàn bộ CV vào ngữ cảnh.
-- [ ] **Voice:** dùng chung Controller với văn bản, triển khai Agent bằng LiveKit CLI, dừng khi hết hạn mức.
+- [x] Hạ tầng, đăng nhập Google và quy trình duyệt phát hành.
+- [x] Phỏng vấn theo tài khoản, quota, báo cáo có trích dẫn và Voice từng lượt trên trình duyệt.
+- [x] Truy xuất CV mẫu và kiểm thử pgvector với embedding giả lập.
+- [ ] Đo chất lượng Gemini live và độ trễ Voice trên thiết bị thật. LiveKit Agent vẫn là bản thử nghiệm local.
+- [ ] Chỉ xem xét CV thật sau khi có quy trình bảo mật, xóa dữ liệu và đánh giá nhà cung cấp.

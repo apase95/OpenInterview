@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Badge, ExampleNote, Header, Icon, PageTitle } from "./ui";
+import { RoomQuotas, type RoomQuota } from "../admin/quotas";
 import s from "./workspace.module.css";
 
 type Grant = {
@@ -71,7 +72,7 @@ function HealthCards({ data }: { data: AdminData }) {
   );
 }
 
-export function AdminScreen({ data }: { data: AdminData }) {
+export function AdminScreen({ data, rooms }: { data: AdminData; rooms: RoomQuota[] }) {
   const [invite, setInvite] = useState(false);
   const [notice, setNotice] = useState("");
   const [draft, setDraft] = useState<{ email: string; scope: string } | null>(null);
@@ -80,7 +81,8 @@ export function AdminScreen({ data }: { data: AdminData }) {
     <div className={s.root}>
       <Header workspace="Admin workspace" />
       <main className={s.main}>
-        <PageTitle eyebrow="ADMINISTRATION" title="The right access. Clearly defined." description="Verified accounts, confirmed grants and service metadata." />
+        <PageTitle eyebrow="ADMINISTRATION" title="The right access. Clearly defined." description="Room quotas, verified accounts, confirmed grants and service metadata." />
+        <RoomQuotas rooms={rooms} />
         <div className={s.toolbar}>
           <div><h2>People & permissions</h2><p>HR grants are scoped to exact campaigns.</p></div>
           <button className={s.primaryButton} aria-expanded={invite} onClick={() => setInvite(!invite)}><Icon name="plus" size={17} />Invite HR</button>

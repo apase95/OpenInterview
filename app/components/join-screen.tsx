@@ -7,9 +7,11 @@ import { Badge, Header, Icon, PageTitle } from "./ui";
 import s from "./workspace.module.css";
 import { ErrorNotice, errorText } from "./candidate-common";
 
+type JoinRoom = Room & { interview?: boolean };
+
 export function JoinScreen({ id }: { id: string }) {
   const router = useRouter();
-  const [room, setRoom] = useState<Room | null>(null);
+  const [room, setRoom] = useState<JoinRoom | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [ack, setAck] = useState(false);
@@ -28,7 +30,7 @@ export function JoinScreen({ id }: { id: string }) {
   };
   useEffect(() => {
     mounted.current = true;
-    api<Room>(`/rooms/${encodeURIComponent(id)}`)
+    api<JoinRoom>(`/rooms/${encodeURIComponent(id)}`)
       .then((value) => {
         if (mounted.current) setRoom(value);
       })
@@ -123,7 +125,11 @@ export function JoinScreen({ id }: { id: string }) {
         <PageTitle
           eyebrow="JOIN ROOM"
           title="A moment to get ready."
-          description="Review the details, then check your audio. You decide when to begin."
+          description={
+            room?.interview
+              ? "Review the interview notice before joining. You decide when to begin."
+              : "Review the details, then check your audio. You decide when to begin."
+          }
         />
         <ErrorNotice error={error} />
         {loading && <p role="status">Checking your assigned room…</p>}
@@ -139,7 +145,7 @@ export function JoinScreen({ id }: { id: string }) {
                 <Icon name="clock" />
                 <div>
                   <strong>{schedule(room)}</strong>
-                  <p>Interview language: Vietnamese</p>
+                  {!room.interview && <p>Interview language: Vietnamese</p>}
                 </div>
               </div>
               <div className={s.waiting}>
@@ -147,7 +153,9 @@ export function JoinScreen({ id }: { id: string }) {
                   {room.ended_at
                     ? "Ended"
                     : room.ready
-                      ? "Available for preparation"
+                      ? room.interview
+                        ? "Available"
+                        : "Available for preparation"
                       : "Not available yet"}
                 </Badge>
                 <p>Availability is rechecked by the server when joining.</p>
@@ -165,29 +173,48 @@ export function JoinScreen({ id }: { id: string }) {
                   <span className={s.step}>01</span>
                   <h2>Your conversation, your choice</h2>
                 </div>
-                <Badge>Preparation only</Badge>
-                <p>
-                  Live AI interviews are not enabled. No interview audio,
-                  finalized transcript or report is collected in this
-                  preparation session.
-                </p>
-                <details className={s.disclosure} open>
-                  <summary>Data, privacy & your choices</summary>
-                  <p>
-                    We store your account assignment, preparation
-                    acknowledgement and session start/end metadata. Device
-                    testing is local: microphone tracks stop immediately after
-                    the permission check. Audio is not recorded or uploaded. A
-                    test tone does not prove that you heard it.
-                  </p>
-                  <p>
-                    An approved interview notice, policy version, retention by
-                    data type, viewers and verified correction/deletion contact
-                    are still required for live recruitment interviews. This
-                    acknowledgement is not legal interview consent. Contact your
-                    recruiter before proceeding if your assignment is incorrect.
-                  </p>
-                </details>
+                {room.interview ? (
+                  <>
+                    <Badge>AI interview · Synthetic answers only</Badge>
+                    <p>
+                      Use made-up examples. Do not share personal or
+                      confidential information. Your answers are stored for HR
+                      review and may be sent to Gemini if enabled.
+                    </p>
+                    <p>
+                      Type your answers by default. Voice is optional for each
+                      question. Your browser’s speech provider may process audio
+                      and question text if you choose Voice.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <Badge>Preparation only</Badge>
+                    <p>
+                      Live AI interviews are not enabled. No interview audio,
+                      finalized transcript or report is collected in this
+                      preparation session.
+                    </p>
+                    <details className={s.disclosure} open>
+                      <summary>Data, privacy & your choices</summary>
+                      <p>
+                        We store your account assignment, preparation
+                        acknowledgement and session start/end metadata. Device
+                        testing is local: microphone tracks stop immediately
+                        after the permission check. Audio is not recorded or
+                        uploaded. A test tone does not prove that you heard it.
+                      </p>
+                      <p>
+                        An approved interview notice, policy version, retention
+                        by data type, viewers and verified correction/deletion
+                        contact are still required for live recruitment
+                        interviews. This acknowledgement is not legal interview
+                        consent. Contact your recruiter before proceeding if
+                        your assignment is incorrect.
+                      </p>
+                    </details>
+                  </>
+                )}
                 <label className={s.checkbox}>
                   <input
                     type="checkbox"
@@ -203,8 +230,9 @@ export function JoinScreen({ id }: { id: string }) {
                     }}
                   />
                   <span>
-                    I understand this preparation-only notice and agree to local
-                    device testing and storing preparation acknowledgement.
+                    {room.interview
+                      ? "I agree to use synthetic answers only, to storage for HR review and to Gemini processing if enabled."
+                      : "I understand this preparation-only notice and agree to local device testing and storing preparation acknowledgement."}
                   </span>
                 </label>
                 <Link className={s.subtleLink} href="/roles">
@@ -214,46 +242,59 @@ export function JoinScreen({ id }: { id: string }) {
               <section className={s.panel}>
                 <div className={s.sectionTitle}>
                   <span className={s.step}>02</span>
-                  <h2>Make yourself heard</h2>
+                  <h2>
+                    {room.interview
+                      ? "Join when you’re ready"
+                      : "Make yourself heard"}
+                  </h2>
                 </div>
-                <div className={s.deviceGrid}>
-                  <div className={s.device}>
-                    <Icon name="mic" />
-                    <h3>Microphone</h3>
-                    <p role="status">
-                      {checking ? "Waiting for browser permission…" : mic}
-                    </p>
-                    <button
-                      className={s.outlineButton}
-                      disabled={!ack || checking || busy}
-                      onClick={() => void checkMic()}
-                    >
-                      Check microphone
-                    </button>
+                {!room.interview && (
+                  <div className={s.deviceGrid}>
+                    <div className={s.device}>
+                      <Icon name="mic" />
+                      <h3>Microphone</h3>
+                      <p role="status">
+                        {checking ? "Waiting for browser permission…" : mic}
+                      </p>
+                      <button
+                        className={s.outlineButton}
+                        disabled={!ack || checking || busy}
+                        onClick={() => void checkMic()}
+                      >
+                        Check microphone
+                      </button>
+                    </div>
+                    <div className={s.device}>
+                      <Icon name="speaker" />
+                      <h3>Speaker</h3>
+                      <p role="status">
+                        {speaker
+                          ? "Test tone played. Did you hear it?"
+                          : "Play a short test tone"}
+                      </p>
+                      <button
+                        className={s.outlineButton}
+                        disabled={!ack || checking || busy}
+                        onClick={() => void testSpeaker()}
+                      >
+                        Test speaker
+                      </button>
+                    </div>
                   </div>
-                  <div className={s.device}>
-                    <Icon name="speaker" />
-                    <h3>Speaker</h3>
-                    <p role="status">
-                      {speaker
-                        ? "Test tone played. Did you hear it?"
-                        : "Play a short test tone"}
-                    </p>
-                    <button
-                      className={s.outlineButton}
-                      disabled={!ack || checking || busy}
-                      onClick={() => void testSpeaker()}
-                    >
-                      Test speaker
-                    </button>
-                  </div>
-                </div>
+                )}
                 <div className={s.joinFooter}>
-                  <p>
-                    Preparation interface only.
-                    <br />
-                    No live AI or media connection.
-                  </p>
+                  {room.interview ? (
+                    <p>
+                      Joining does not start a question or turn on your
+                      microphone.
+                    </p>
+                  ) : (
+                    <p>
+                      Preparation interface only.
+                      <br />
+                      No live AI or media connection.
+                    </p>
+                  )}
                   <button
                     className={s.primaryButton}
                     disabled={
@@ -265,10 +306,12 @@ export function JoinScreen({ id }: { id: string }) {
                     <Icon name="arrow" size={16} />
                   </button>
                 </div>
-                <p className={s.small}>
-                  You can skip local device testing. No microphone is used by
-                  the preparation session.
-                </p>
+                {!room.interview && (
+                  <p className={s.small}>
+                    You can skip local device testing. No microphone is used by
+                    the preparation session.
+                  </p>
+                )}
               </section>
             </div>
           </div>

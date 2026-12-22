@@ -54,7 +54,7 @@ export function RolesScreen() {
             Interview ended locally.{" "}
             {endPending
               ? "Server confirmation is pending. Refresh to retry."
-              : "Preparation only; no interview audio was collected."}
+              : "This session is closed. You can return to your other rooms."}
           </p>
         )}
         <ErrorNotice error={error} />

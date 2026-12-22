@@ -38,6 +38,7 @@ TOKEN = 'https://oauth2.googleapis.com/token'
 JWKS = 'https://www.googleapis.com/oauth2/v3/certs'
 MIGRATION = Path(__file__).with_name('migrations') / '002_auth.sql'
 WEB_MIGRATION = Path(__file__).with_name('migrations') / '003_web_access.sql'
+INTERVIEW_MIGRATION = WEB_MIGRATION.with_name('004_interviews.sql')
 router = APIRouter(prefix='/auth')
 
 
@@ -143,6 +144,9 @@ def check(connection):
     web = connection.execute('SELECT sha256 FROM auth_migrations WHERE version=2').fetchone()
     if not web or web['sha256'] != hashlib.sha256(WEB_MIGRATION.read_bytes()).hexdigest():
         raise ValueError('Run explicit web access migration; checksum must match')
+    interviews = connection.execute('SELECT sha256 FROM auth_migrations WHERE version=3').fetchone()
+    if not interviews or interviews['sha256'] != hashlib.sha256(INTERVIEW_MIGRATION.read_bytes()).hexdigest():
+        raise ValueError('Run explicit interview migration; checksum must match')
 
 
 # Serialize explicit migration attempts with a transaction-scoped advisory lock.
@@ -155,7 +159,7 @@ def migrate(connection):
         connection.execute('SELECT pg_advisory_xact_lock(704193002)')
         connection.execute('CREATE TABLE IF NOT EXISTS auth_migrations (version integer PRIMARY KEY, sha256 text NOT NULL)')
         changed = False
-        for version, source in ((1, MIGRATION), (2, WEB_MIGRATION)):
+        for version, source in ((1, MIGRATION), (2, WEB_MIGRATION), (3, INTERVIEW_MIGRATION)):
             digest = hashlib.sha256(source.read_bytes()).hexdigest()
             row = connection.execute('SELECT sha256 FROM auth_migrations WHERE version=%s', (version,)).fetchone()
             if row:

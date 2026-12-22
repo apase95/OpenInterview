@@ -31,6 +31,7 @@ class Store:
     def room(self, user, room_id):
         def action(c):
             row = c.execute('''SELECT r.*, s.id AS session_id, s.ended_at,
+                EXISTS(SELECT FROM web_interviews i WHERE i.room_id=r.id) AS interview,
                 r.opens_at <= now() AS ready FROM web_room_previews r
                 LEFT JOIN web_session_previews s ON s.room_id=r.id
                 WHERE r.id=%s AND candidate_id=%s AND revoked_at IS NULL AND closes_at>now()''',
@@ -60,7 +61,9 @@ class Store:
         def action(c):
             # End remains possible after revocation/expiry; it cannot resume media.
             gate = '' if end else ' AND r.revoked_at IS NULL AND r.opens_at<=now() AND r.closes_at>now()'
-            row = c.execute('''SELECT s.* FROM web_session_previews s
+            row = c.execute('''SELECT s.*,
+                EXISTS(SELECT FROM web_interviews i WHERE i.room_id=s.room_id) AS interview
+                FROM web_session_previews s
                 JOIN web_room_previews r ON r.id=s.room_id
                 WHERE s.id=%s AND r.candidate_id=%s''' + gate + ' FOR UPDATE OF s',
                 (session_id, user['id'])).fetchone()
@@ -68,7 +71,8 @@ class Store:
                 raise HTTPException(404, 'Session unavailable')
             if end:
                 row = c.execute('''UPDATE web_session_previews SET ended_at=COALESCE(ended_at,now())
-                    WHERE id=%s RETURNING *''', (session_id,)).fetchone()
+                    WHERE id=%s RETURNING *, EXISTS(SELECT FROM web_interviews i
+                    WHERE i.room_id=web_session_previews.room_id) AS interview''', (session_id,)).fetchone()
             return row
         return self.run(action)
 

@@ -1,118 +1,116 @@
 "use client";
 
-import { useState } from "react";
-import type { FormEvent } from "react";
-import { Room, schedule } from "./api";
-import type { CampaignRow } from "./hr-campaigns";
-import { Badge, Icon } from "./ui";
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { api, ApiError, careers } from "./api";
 import s from "./workspace.module.css";
 
-type ServerRoom = Room & { revoked_at?: string | null };
-type DraftRoom = { id: string; name: string; email: string; campaign: string; schedule: string };
+const SAMPLE = "Fictional candidate: Two years building a support dashboard. Implemented ticket search, wrote automated tests and worked with designers to improve accessibility.";
+const MAX_PDF_BYTES = 1024 * 1024;
 
-const text = (form: FormData, name: string) => String(form.get(name) || "").trim();
-
-function RoomForm({ campaigns, onSave, onCancel }: { campaigns: CampaignRow[]; onSave: (r: DraftRoom) => void; onCancel: () => void }) {
-  const locked = campaigns.filter((c) => c.status.startsWith("Locked"));
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    onSave({
-      id: `draft-${crypto.randomUUID().slice(0, 8)}`,
-      name: text(data, "candidate"),
-      email: text(data, "email"),
-      campaign: text(data, "campaign"),
-      schedule: `${text(data, "schedule").replace("T", " ")} · ${text(data, "timezone")}`,
-    });
-  }
-  return (
-    <form className={s.formPanel} onSubmit={submit}>
-      <div className={s.sectionTitle}>
-        <span className={s.iconBox}><Icon name="window" /></span>
-        <h3>Create room <Badge>Local draft</Badge></h3>
-      </div>
-      <div className={s.formGrid}>
-        <label>Candidate name<input name="candidate" required maxLength={100} placeholder="Full name" /></label>
-        <label>Invited email<input type="email" name="email" required maxLength={254} placeholder="candidate@example.com" /></label>
-        <label>
-          Locked campaign
-          <select name="campaign" required>
-            {locked.map((c) => <option key={c.id} value={c.name}>{c.name} · {c.role} · {c.status}</option>)}
-          </select>
-        </label>
-        <label>Start time<input type="datetime-local" name="schedule" required /></label>
-        <label>Timezone<select name="timezone"><option>Asia/Ho_Chi_Minh</option><option>UTC</option></select></label>
-        <label>Recruiter contact<input type="email" name="contact" required placeholder="recruiter@example.com" /></label>
-      </div>
-      {!locked.length && <p className={s.small}>Lock a campaign version before creating a room.</p>}
-      <p className={s.small}>The invited email must match the verified account. This draft does not bind an identity.</p>
-      <div className={s.attachment}>
-        <Icon name="shield" />
-        <div>
-          <strong>No CV attached</strong>
-          <p>Optional. Upload stays unavailable until disclosure authorization, private storage and security scanning are connected.</p>
-        </div>
-      </div>
-      <div className={s.formActions}>
-        <button className={s.outlineButton} type="button" onClick={onCancel}>Cancel</button>
-        <button className={s.primaryButton} type="submit" disabled={!locked.length}>Save local draft</button>
-      </div>
-    </form>
-  );
+export function RoomLink({ id }: { id: string }) {
+  const path = `/rooms/${encodeURIComponent(id)}`;
+  return <a className={s.linkButton} href={path}>{path}</a>;
 }
 
-export function RoomsTab({ rooms, campaigns, notify }: { rooms: ServerRoom[]; campaigns: CampaignRow[]; notify: (message: string) => void }) {
-  const [form, setForm] = useState(false);
-  const [drafts, setDrafts] = useState<DraftRoom[]>([]);
+function readPdf(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1]);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+function creationError(error: unknown) {
+  if (error instanceof ApiError) {
+    if (error.status === 404 || error.status === 409) return "Check that the candidate has a verified account and you have access to the campaign.";
+    if (error.status === 400 || error.status === 422) return "Check the verified account email and interview details. Any PDF must have readable text and no more than 5 pages.";
+    if (error.status === 413) return "Choose a PDF no larger than 1 MB.";
+    if (error.status === 401 || error.status === 403) return error.message;
+  }
+  return "Could not confirm room creation. Refresh the room list before retrying.";
+}
+
+export function RoomForm({ campaigns }: { campaigns: string[] }) {
+  const router = useRouter();
+  const [source, setSource] = useState("none");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [created, setCreated] = useState("");
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const text = (key: string) => String(data.get(key) ?? "").trim();
+    const file = data.get("pdf");
+    setCreated("");
+    setError("");
+    if (!text("title") || !text("jd") || (source === "text" && !text("cv"))) {
+      setError("Enter a position, a job description and any selected CV text.");
+      return;
+    }
+    if (file instanceof File && (!file.size || file.size > MAX_PDF_BYTES || !/\.pdf$/i.test(file.name))) {
+      setError("Choose a non-empty PDF no larger than 1 MB.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const room = await api<{ id: string }>("/interviews", {
+        campaign_id: text("campaign_id"), role_id: text("role_id"), title: text("title"),
+        email: text("email"), jd: text("jd"), language: text("language"), synthetic: data.has("synthetic"),
+        cv: source === "sample" ? SAMPLE : text("cv"),
+        pdf: file instanceof File ? await readPdf(file) : "",
+      });
+      setCreated(room.id);
+      form.reset();
+      setSource("none");
+      router.refresh();
+    } catch (error) {
+      setError(creationError(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <>
-      <div className={s.toolbar}>
-        <div><h2>Interview rooms</h2><p>One candidate. One room. One locked campaign.</p></div>
-        <button className={s.primaryButton} aria-expanded={form} onClick={() => setForm(!form)}>
-          <Icon name="plus" size={17} />Create room
-        </button>
-      </div>
-      {form && (
-        <RoomForm
-          campaigns={campaigns}
-          onCancel={() => setForm(false)}
-          onSave={(r) => {
-            setDrafts([...drafts, r]);
-            setForm(false);
-            notify("Local room draft created with no CV attached. No invitation was sent.");
-          }}
-        />
-      )}
-      <div className={s.tableWrap}>
-        <table className={s.table}>
-          <thead><tr><th>CANDIDATE / ROOM</th><th>CAMPAIGN</th><th>SCHEDULE</th><th>STATUS</th><th><span className={s.srOnly}>Actions</span></th></tr></thead>
-          <tbody>
-            {rooms.map((r) => (
-              <tr key={r.id}>
-                <td><span className={s.tableName}>{r.id}</span><small>Assigned account</small></td>
-                <td>{r.campaign_name}<small>No CV attached</small></td>
-                <td>{schedule(r)}</td>
-                <td><Badge>{r.revoked_at ? "Revoked" : "Preparation only"}</Badge></td>
-                <td />
-              </tr>
-            ))}
-            {drafts.map((r) => (
-              <tr key={r.id}>
-                <td><span className={s.tableName}>{r.name}</span><small>{r.email} · Local draft</small></td>
-                <td>{r.campaign}<small>No CV attached</small></td>
-                <td>{r.schedule}</td>
-                <td><Badge tone="amber">Draft</Badge></td>
-                <td>
-                  <button className={s.linkButton} onClick={() => notify("Invitation not published. Verified identity, approved campaign, schedule and server authorization are required. No email was sent.")}>
-                    Publish invitation ↗
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!rooms.length && !drafts.length && <p className="p-6">No preparation rooms in your assigned scopes.</p>}
-      </div>
-    </>
+    <form className={s.formPanel} onSubmit={submit}>
+      <fieldset disabled={busy}>
+        <div className={s.formGrid}>
+          <label>Granted campaign<select name="campaign_id" required>
+            {campaigns.map((id) => <option key={id} value={id}>{id}</option>)}
+          </select></label>
+          <label>Role<select name="role_id" required>
+            {careers.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select></label>
+        </div>
+        <label>Position title<input name="title" required maxLength={100} placeholder="e.g. Frontend engineer" /></label>
+        <label>Job description<textarea name="jd" required maxLength={6000} rows={4} placeholder="Describe the fictional position and its responsibilities" /></label>
+        <label>Verified candidate email<input type="email" name="email" required maxLength={320} placeholder="candidate@example.com" /></label>
+        <div className={s.formGrid}>
+          <label>Interview language<select name="language" required>
+            <option value="en">English</option><option value="vi">Vietnamese</option>
+          </select></label>
+          <label>Candidate CV (optional)<select value={source} onChange={(event) => setSource(event.target.value)}>
+            <option value="none">No CV</option>
+            <option value="sample">Synthetic sample</option>
+            <option value="text">Paste text</option>
+            <option value="pdf">Upload PDF</option>
+          </select></label>
+        </div>
+        {source === "sample" && <p className={s.attachment}>{SAMPLE}</p>}
+        {source === "text" && <label>CV text<textarea name="cv" required maxLength={12000} rows={4} /></label>}
+        {source === "pdf" && <label>CV PDF (max 1 MB, 5 pages)<input name="pdf" type="file" accept=".pdf,application/pdf" required /></label>}
+        <label className={s.checkbox}>
+          <input type="checkbox" name="synthetic" required />
+          I confirm that the job description and any CV are fictional and contain no real personal data.
+        </label>
+        <button className={s.primaryButton} type="submit">{busy ? "Creating…" : "Create room"}</button>
+      </fieldset>
+      {error && <p role="alert" className={s.notice}>{error}</p>}
+      {created && <p role="status" className={s.success}>Room created. Share this link with the candidate: <RoomLink id={created} /></p>}
+    </form>
   );
 }

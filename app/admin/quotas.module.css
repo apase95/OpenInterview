@@ -1,0 +1,25 @@
+form.form {
+  margin: 12px 0;
+  padding: 20px;
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(130px, 180px)) auto;
+  gap: 16px;
+  align-items: end;
+  overflow-wrap: anywhere;
+}
+.row > div {
+  align-self: center;
+}
+.form .row label {
+  margin-bottom: 0;
+}
+@media (max-width: 800px) {
+  .row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .row > :is(div, button) {
+    grid-column: 1 / -1;
+  }
+}

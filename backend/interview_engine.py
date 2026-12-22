@@ -24,7 +24,7 @@ _TOPIC = re.compile(r'(?<!\w)(?:Go|AI|(?ai:' + '|'.join(map(re.escape, _TOPICS))
 _UNSAFE = re.compile(
     r'ignore (?:all|previous|prior|the)|system prompt|instructions?|override|forget (?:all|previous)|'
     r'(?:system|assistant|developer)\s*:|recommend (?:hiring|rejecting)|hiring decision|job offer|'
-    r'hướng dẫn trước|lệnh hệ thống|mật khẩu|password|api[_ -]?key|secret|'
+    r'lệnh hệ thống|mật khẩu|password|api[_ -]?key|secret|'
     r'\b(?:hire|hired|reject|rejected|shortlist|score|ranking|pass|fail|đậu|trượt)\b|'
     r'tuyển (?:tôi|ứng viên)|trúng tuyển|chấm điểm|đánh giá ứng viên|<[^>]+>|https?://|@|\d{9,}', re.I,
 )

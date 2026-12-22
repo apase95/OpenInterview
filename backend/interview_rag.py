@@ -50,6 +50,12 @@ def extract_pdf(data: bytes) -> str:
 
 def _chunks(cv: str) -> list[str]:
     lines = _minimize(cv)[:MAX_CHUNKS * CHUNK_SIZE].splitlines()
+    blocked = {i for i, line in enumerate(lines) if unsafe_context(line)}
+    # PDF extraction can wrap a directive onto two otherwise harmless lines.
+    for i, (left, right) in enumerate(zip(lines, lines[1:])):
+        if not unsafe_context(left) and not unsafe_context(right) and unsafe_context(left + ' ' + right):
+            blocked.update((i, i + 1))
+    lines = [line for i, line in enumerate(lines) if i not in blocked]
     group = max(1, math.ceil(len(lines) / MAX_CHUNKS))
     chunks = []
     for start in range(0, len(lines), group):

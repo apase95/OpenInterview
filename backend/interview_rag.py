@@ -10,6 +10,8 @@ import httpx
 import psycopg
 import pymupdf
 
+from backend.interview_engine import unsafe_context
+
 
 MAX_PDF_BYTES = 1024 * 1024
 MAX_PAGES = 5
@@ -97,11 +99,19 @@ def _nearest(c, room_id: str, chunks: list[str], query: str, key: str) -> list[s
         return [chunks[row['position']] for row in matches]
 
 
+_COMMON = set('and the for with from how what have build built using into phát triển xây dựng bằng với cho '
+              'của một các những trong tới trên vào dùng vận hành đánh giá khả năng hệ thống ứng dụng'.split())
+
+
+def terms(text):
+    return {word for word in re.findall(r'\w+', text.casefold()) if len(word) >= 3 and word not in _COMMON}
+
+
 def retrieve(c, room_id: str, cv: str, query: str, *, live: bool = False) -> list[str]:
     """Caller authorizes live synthetic inputs and binds an immutable CV to each room."""
-    chunks = _chunks(cv)
+    chunks = [chunk for chunk in _chunks(cv) if not unsafe_context(chunk)]
     query = _minimize(query)[:CHUNK_SIZE]
-    if not chunks or not query:
+    if not chunks or not query or unsafe_context(query):
         return []
     key = os.getenv('GEMINI_API_KEY', '').strip() if live else ''
     if key and c is not None and room_id:
@@ -110,5 +120,6 @@ def retrieve(c, room_id: str, cv: str, query: str, *, live: bool = False) -> lis
         except (httpx.HTTPError, psycopg.Error, ValueError, TypeError, KeyError, IndexError, OverflowError):
             # Never retry, log provider responses, or expose errors to the interview.
             pass
-    words = set(re.findall(r'\w+', query.casefold()))
-    return sorted(chunks, key=lambda text: -len(words.intersection(re.findall(r'\w+', text.casefold()))))[:3]
+    words = terms(query)
+    scored = [(len(words & terms(chunk)), chunk) for chunk in chunks]
+    return [chunk for score, chunk in sorted(scored, key=lambda item: -item[0]) if score][:3]

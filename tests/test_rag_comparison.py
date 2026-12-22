@@ -6,9 +6,9 @@ from backend.interview_rag import retrieve
 
 JD = 'Build and evaluate RAG applications.'
 CASES = {
-    'PyTorch': 'Fictional project: built a PyTorch document classifier.',
-    'FastAPI': 'Fictional project: shipped a FastAPI search endpoint.',
-    'SQL': 'Fictional project: used SQL to label search results.',
+    'PyTorch': 'Fictional project: built a PyTorch classifier for RAG.',
+    'FastAPI': 'Fictional project: shipped a FastAPI endpoint for RAG.',
+    'SQL': 'Fictional project: used SQL to label RAG search results.',
 }
 
 

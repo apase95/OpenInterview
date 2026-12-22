@@ -21,9 +21,9 @@ JD mẫu: `Build and evaluate RAG applications.`
 | Ngữ cảnh | Câu kỹ thuật mẫu |
 |---|---|
 | Chỉ JD, hoặc CV không có dữ liệu | How would you approach a problem involving RAG? |
-| CV giả lập: xây bộ phân loại tài liệu bằng PyTorch | What role, if any, could PyTorch play in a task involving RAG? |
-| CV giả lập: xây endpoint tìm kiếm bằng FastAPI | What role, if any, could FastAPI play in a task involving RAG? |
-| CV giả lập: dùng SQL để gắn nhãn kết quả tìm kiếm | What role, if any, could SQL play in a task involving RAG? |
+| CV giả lập: xây bộ phân loại tài liệu bằng PyTorch | In a problem involving RAG, what role, if any, could PyTorch play? |
+| CV giả lập: xây endpoint tìm kiếm bằng FastAPI | In a problem involving RAG, what role, if any, could FastAPI play? |
+| CV giả lập: dùng SQL để gắn nhãn kết quả tìm kiếm | In a problem involving RAG, what role, if any, could SQL play? |
 
 Chạy `.venv/bin/python -m tests.test_rag_comparison`. Đây là kiểm thử offline về khả năng dùng ngữ cảnh, không phải benchmark chất lượng Gemini. Người dùng chọn nguồn trước khi bắt đầu; mặc định chỉ dùng JD.
 

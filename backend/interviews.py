@@ -365,7 +365,8 @@ def transition(c, user_id, session_id, data=None):
         row['report'] = interview_engine.report(turns, row['language'])
         c.execute('UPDATE web_session_previews SET ended_at=now() WHERE id=%s', (session_id,))
     else:
-        live = (row['ai_used'] < row['ai_quota'] and os.getenv('INTERVIEW_LIVE') == 'true'
+        live = (stage in (2, 3) and not (stage == 3 and interview_engine.unsafe_context(turns[-1]['answer']))
+                and row['ai_used'] < row['ai_quota'] and os.getenv('INTERVIEW_LIVE') == 'true'
                 and bool(os.getenv('GEMINI_API_KEY')))
         evidence = []
         # Only the first technical question needs CV evidence. The next follows

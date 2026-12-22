@@ -25,8 +25,10 @@ def evaluate():
     for name, cv, expected in FIXTURES:
         evidence = retrieve(None, '', cv, JD)
         generated = question(2, 'vi', JD, [], evidence)
+        target = {'strong': 'Python', 'partial': 'API'}.get(name)
         checks = {'ranking': any(expected in e for e in evidence) if expected else not evidence,
-                  'question': expected in generated and 'Python' in generated if expected else generated == baseline}
+                  'question': (expected in generated and target in generated.split(f'dùng {expected}', 1)[0])
+                  if expected else generated == baseline}
         yield dict(case=name, jd=JD, cv=cv, retrieved=evidence, jd_only=baseline,
                    with_retrieval=generated, checks=checks)
     for name, language, answer, expected in FOLLOWUPS:

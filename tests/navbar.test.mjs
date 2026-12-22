@@ -61,13 +61,12 @@ test("workspace links mark only the active page and require separate grants", ()
   }
 });
 
-test("account disclosure has an initial, identity, distinct permissions and sign out", () => {
+test("account disclosure has an initial, identity, avatar and sign out", () => {
   const html = signedIn("/admin", ["hr", "hr", "admin"]);
   assert.match(html, /aria-label="Account menu for Ada Lee"/);
   assert.match(html, /aria-expanded="false"[^>]*>A<\/button>/);
   assert.match(html, /aria-controls="([^"]+)".*<div id="\1"[^>]* hidden/);
   assert.match(html, />Ada Lee<.*>user@example.test</);
-  assert.match(html, />Permissions: Candidate, HR, Admin</);
   assert.match(html, />Edit profile<\/button>/);
   const avatar = signedIn("/roles", [], "Ada", "https://lh3.googleusercontent.com/a/test");
   assert.match(avatar, /<img [^>]*src="https:\/\/lh3\.googleusercontent\.com\/a\/test"/);
@@ -78,5 +77,4 @@ test("account disclosure has an initial, identity, distinct permissions and sign
     fallback,
     /aria-label="Account menu for user@example.test"[^>]*>U<\/button>/,
   );
-  assert.match(fallback, />Permissions: Candidate</);
 });

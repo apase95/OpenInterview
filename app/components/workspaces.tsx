@@ -1,69 +1,60 @@
 "use client";
 
-import { useState } from "react";
-import { careers, Room } from "./api";
-import { CampaignRow, CampaignsTab } from "./hr-campaigns";
-import { RoomsTab } from "./hr-rooms";
-import { ReportsTab } from "./hr-report";
-import { ExampleNote, Header, PageTitle } from "./ui";
+import { useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { RoomForm, RoomLink } from "./hr-rooms";
+import { InterviewReport, type Report, type Turn } from "./hr-report";
+import { Header, PageTitle } from "./ui";
 import s from "./workspace.module.css";
+import h from "../hr/interviews.module.css";
 
 export { AdminScreen } from "./admin-screen";
 
-const TABS = ["Campaigns", "Rooms", "Reports"] as const;
-type Tab = (typeof TABS)[number];
+type InterviewRoom = {
+  id: string;
+  campaign_id: string;
+  title: string;
+  language: "en" | "vi";
+  ai_quota: number;
+  voice_quota: number;
+  report: Report | null;
+  turns: Turn[];
+};
 
-// Campaigns visible to this HR user, derived from rooms in confirmed scopes.
-function serverCampaigns(rooms: Room[]): CampaignRow[] {
-  const byId = new Map<string, CampaignRow>();
-  for (const r of rooms)
-    byId.set(r.campaign_id, {
-      id: r.campaign_id,
-      name: r.campaign_name,
-      role: careers.find((c) => c[0] === r.role_id)?.[1] ?? r.role_id,
-      status: "Locked · server",
-      source: "server",
-    });
-  return [...byId.values()];
-}
-
-function TabList({ tab, counts, onSelect }: { tab: Tab; counts: Record<Tab, number>; onSelect: (t: Tab) => void }) {
-  function key(event: React.KeyboardEvent, index: number) {
-    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-    event.preventDefault();
-    const next = event.key === "Home" ? 0 : event.key === "End" ? TABS.length - 1 : (index + (event.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length;
-    onSelect(TABS[next]);
-    document.getElementById(`tab-${TABS[next]}`)?.focus();
-  }
-  return (
-    <div className={s.tabs} role="tablist" aria-label="Recruiter workspace">
-      {TABS.map((t, i) => (
-        <button key={t} id={`tab-${t}`} role="tab" aria-selected={tab === t} aria-controls="hr-panel" tabIndex={tab === t ? 0 : -1} className={tab === t ? s.activeTab : ""} onClick={() => onSelect(t)} onKeyDown={(e) => key(e, i)}>
-          {t}<span>{counts[t]}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-export function HRScreen({ rooms }: { rooms: Room[] }) {
-  const [tab, setTab] = useState<Tab>("Campaigns");
-  const [notice, setNotice] = useState("");
-  const [campaigns, setCampaigns] = useState(() => serverCampaigns(rooms));
-  const select = (t: Tab) => { setTab(t); setNotice(""); };
+export function HRScreen({ campaigns, rooms }: { campaigns: string[]; rooms: InterviewRoom[] }) {
+  const router = useRouter();
+  const [refreshing, startTransition] = useTransition();
   return (
     <div className={s.root}>
       <Header workspace="Recruiter workspace" />
       <main className={s.main}>
-        <PageTitle eyebrow="RECRUITER WORKSPACE" title="Good conversations start here." description="Prepare your campaigns, organize rooms, and review the evidence." />
-        <TabList tab={tab} counts={{ Campaigns: campaigns.length, Rooms: rooms.length, Reports: 1 }} onSelect={select} />
-        {notice && <p className={s.notice} role="status">{notice}</p>}
-        <section id="hr-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-          {tab === "Campaigns" && <CampaignsTab campaigns={campaigns} setCampaigns={setCampaigns} notify={setNotice} />}
-          {tab === "Rooms" && <RoomsTab rooms={rooms} campaigns={campaigns} notify={setNotice} />}
-          {tab === "Reports" && <ReportsTab notify={setNotice} />}
-        </section>
-        <ExampleNote>Server data: assigned campaigns and preparation rooms. Drafts, locks and reviews marked “local” stay in this tab and are not saved.</ExampleNote>
+        <PageTitle eyebrow="RECRUITER WORKSPACE" title="Interview rooms" description="Create a room for a verified candidate, share the link and review their answers." />
+        <div className={h.columns}>
+          <section>
+            <h2>Create room</h2>
+            {campaigns.length ? <RoomForm campaigns={campaigns} /> : <p>You need a confirmed campaign grant to create a room.</p>}
+          </section>
+          <section>
+            <div className={h.heading}>
+              <h2>Rooms &amp; reports</h2>
+              <button className={s.linkButton} disabled={refreshing} onClick={() => startTransition(() => router.refresh())}>
+                {refreshing ? "Refreshing…" : "Refresh"}
+              </button>
+            </div>
+            <div className={s.stack}>
+              {!rooms.length && <p>No interview rooms in your campaigns yet.</p>}
+              {rooms.map((room) => (
+                <article key={room.id} className={s.panel}>
+                  <span className={s.eyebrow}>{room.campaign_id} · {room.language === "vi" ? "Vietnamese" : "English"}</span>
+                  <h3>{room.title}</h3>
+                  <RoomLink id={room.id} />
+                  <p>Quotas: AI {room.ai_quota} · Voice {room.voice_quota}</p>
+                  {room.report ? <InterviewReport id={room.id} report={room.report} language={room.language} turns={room.turns} /> : <small>No report yet</small>}
+                </article>
+              ))}
+            </div>
+          </section>
+        </div>
       </main>
     </div>
   );

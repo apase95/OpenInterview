@@ -6,7 +6,7 @@
 - **API:** `backend/workspace.py` và `backend/auth.py` lưu [phòng, phiên và quyền](web-routing.md) trong PostgreSQL.
 - **Voice:** `/local-voice` → LiveKit → Deepgram STT → Gemini → ElevenLabs TTS. `backend/worker.py` chạy riêng khi bật thử nghiệm.
 - **Controller:** `backend/controller.py` kiểm tra câu hỏi, giới hạn hỏi thêm, nguồn FAQ và lượt đã sửa. Chưa kết nối với Voice Agent.
-- **Chưa có:** phỏng vấn văn bản hoàn chỉnh, RAG trên CV, cấp quota qua Admin, báo cáo tự động và triển khai cloud.
+- **Phỏng vấn:** `backend/interviews.py` kiểm soát phiên, quota và giai đoạn cho cả văn bản và Voice trình duyệt. `interview_engine.py` kiểm tra đề xuất của Gemini và trích dẫn câu trả lời. [Truy xuất CV và giới hạn](../ai/interviews.md).
 
 ## Sơ đồ MVP đề xuất
 

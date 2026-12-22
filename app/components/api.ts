@@ -44,7 +44,7 @@ async function send(path: string, body: object | undefined, keepalive: boolean) 
     headers["Content-Type"] = "application/json";
   }
   return fetch(`/api/workspace${path}`, {
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(path.startsWith("/interviews") ? 25000 : 5000),
     credentials: "same-origin",
     cache: "no-store",
     method: body === undefined ? "GET" : "POST",

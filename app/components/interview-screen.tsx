@@ -6,17 +6,26 @@ import { Icon } from "./ui";
 import { clearPendingEnd, markPendingEnd, pendingEnd } from "./pending-end";
 import s from "./workspace.module.css";
 import { errorText } from "./candidate-common";
+import { InterviewConversation } from "./interview-conversation";
 
-export function InterviewScreen({ id }: { id: string }) {
+export function InterviewScreen({
+  id,
+  interview = false,
+}: {
+  id: string;
+  interview?: boolean;
+}) {
   const router = useRouter();
   const [mic, setMic] = useState(false);
   const [speaker, setSpeaker] = useState(false);
   const [status, setStatus] = useState("Checking session…");
+  const [ending, setEnding] = useState(false);
   const ended = useRef(false);
   useEffect(() => {
     let active = true;
     if (pendingEnd() === id) {
       ended.current = true;
+      setEnding(true);
       void api(`/sessions/${encodeURIComponent(id)}/end`, {})
         .then(() => {
           clearPendingEnd(id);
@@ -31,26 +40,30 @@ export function InterviewScreen({ id }: { id: string }) {
       api<Session>(`/sessions/${encodeURIComponent(id)}`)
         .then((ses) => {
           if (active && !ended.current) {
-            if (ses.ended_at) router.replace("/roles?ended=1");
-            else setStatus("Preparation only · No audio connected");
+            if (ses.ended_at) {
+              ended.current = true;
+              setEnding(true);
+              router.replace("/roles?ended=1");
+            } else if (!interview)
+              setStatus("Preparation only · No audio connected");
           }
         })
         .catch((e) => {
           if (active && !ended.current) setStatus(errorText(e));
         });
-    void check();
+    if (!interview) void check();
     const timer = window.setInterval(() => void check(), 15000);
     return () => {
       active = false;
       clearInterval(timer);
     };
-  }, [id, router]);
+  }, [id, router, interview]);
   function end() {
     if (ended.current) return;
     ended.current = true;
+    setEnding(true);
     setStatus("Ending…");
     markPendingEnd(id);
-    // No capture/playback exists in preparation mode. The server end is idempotent.
     const attempt = async () => {
       for (let n = 0; n < 3; n++) {
         try {
@@ -66,6 +79,13 @@ export function InterviewScreen({ id }: { id: string }) {
     // Leave immediately; the sessionStorage marker lets Roles retry if needed.
     void attempt();
     router.replace("/roles?ended=1");
+  }
+  if (interview) {
+    return ending ? (
+      <p role="status">Ending…</p>
+    ) : (
+      <InterviewConversation id={id} end={end} />
+    );
   }
   return (
     <main className={s.interview}>

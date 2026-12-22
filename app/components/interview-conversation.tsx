@@ -12,7 +12,12 @@ import { ErrorNotice, errorText } from "./candidate-common";
 import { supportsVoice, voiceTurn } from "./interview-voice";
 import s from "./workspace.module.css";
 
+const cvLabels = { jd: "Use job description only", profile: "Use my profile CV", room: "Use the room CV" };
+type CvSource = keyof typeof cvLabels;
+
 type Interview = InterviewDetails & {
+  cv_sources: CvSource[];
+  cv_source: CvSource | null;
   title: string;
   deadline: string | null;
   server_time: string;
@@ -68,6 +73,7 @@ export function InterviewConversation({
   const [deadline, setDeadline] = useState<number | null>(null);
   const [now, setNow] = useState(0);
   const [answer, setAnswer] = useState("");
+  const [cvSource, setCvSource] = useState<CvSource>("jd");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [voice, setVoice] = useState<keyof typeof voiceStatus>("text");
@@ -149,6 +155,7 @@ export function InterviewConversation({
       const data = await api<Interview>(path, {
         index,
         answer: starting ? "" : answer.trim(),
+        ...(starting ? { cv_source: cvSource } : {}),
         consent: true,
         voice: voice === "review",
       });
@@ -280,6 +287,12 @@ export function InterviewConversation({
                   answers are stored for HR review and may be sent to Gemini if
                   enabled.
                 </p>
+                {starting && <label>Context for the first technical question
+                  <select value={cvSource} onChange={e => setCvSource(e.target.value as CvSource)}>
+                    {(interview.cv_sources ?? ["jd"]).map(source => <option key={source} value={source}>{cvLabels[source]}</option>)}
+                  </select>
+                </label>}
+                {!starting && interview.cv_source && <p>Question context: {cvLabels[interview.cv_source]}</p>}
                 {interview.question && (
                   <>
                     <h2 aria-live="polite" lang={interview.language}>

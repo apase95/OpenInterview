@@ -143,7 +143,7 @@ def check(connection):
 
 
 def migrations():
-    return enumerate((MIGRATION, WEB_MIGRATION, INTERVIEW_MIGRATION, TRIAL_MIGRATION, LIMIT_MIGRATION, PROFILE_MIGRATION), 1)
+    return enumerate((MIGRATION, WEB_MIGRATION, INTERVIEW_MIGRATION, TRIAL_MIGRATION, LIMIT_MIGRATION, PROFILE_MIGRATION, PROFILE_MIGRATION.with_name('009_cv_source.sql')), 1)
 
 
 # Serialize explicit migration attempts with a transaction-scoped advisory lock.

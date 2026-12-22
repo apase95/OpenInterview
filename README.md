@@ -14,6 +14,19 @@
 - [Kiểm tra API](https://openinterview-api.onrender.com/health) · [Kiểm tra kết nối database](https://openinterview-api.onrender.com/ready). Lần truy cập đầu có thể chậm khi Render khởi động lại.
 - [GitHub Actions](https://github.com/apase95/OpenInterview/actions/workflows/ci.yml?query=branch%3Amain) → chọn lần chạy trên `main` → **Summary** để đối chiếu commit frontend và backend. Một lần deploy lỗi không nhất thiết làm website ngừng hoạt động.
 
+## RAG: cùng JD, khác ngữ cảnh
+
+JD mẫu: `Build and evaluate RAG applications.`
+
+| Ngữ cảnh | Câu kỹ thuật mẫu |
+|---|---|
+| Chỉ JD, hoặc CV không có dữ liệu | How would you approach a problem involving RAG? |
+| CV giả lập: xây bộ phân loại tài liệu bằng PyTorch | What role, if any, could PyTorch play in a task involving RAG? |
+| CV giả lập: xây endpoint tìm kiếm bằng FastAPI | What role, if any, could FastAPI play in a task involving RAG? |
+| CV giả lập: dùng SQL để gắn nhãn kết quả tìm kiếm | What role, if any, could SQL play in a task involving RAG? |
+
+Chạy `.venv/bin/python -m tests.test_rag_comparison`. Đây là kiểm thử offline về khả năng dùng ngữ cảnh, không phải benchmark chất lượng Gemini. Người dùng chọn nguồn trước khi bắt đầu; mặc định chỉ dùng JD.
+
 ## Chạy local
 
 - Cần Node.js 24 và Python 3.12. Chạy từ thư mục gốc:

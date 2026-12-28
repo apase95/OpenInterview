@@ -8,11 +8,11 @@
 - **Controller:** `backend/controller.py` kiểm tra câu hỏi, giới hạn hỏi thêm, nguồn FAQ và lượt đã sửa. Chưa kết nối với Voice Agent.
 - **Phỏng vấn:** `backend/interviews.py` kiểm soát phiên, quota và giai đoạn cho cả văn bản và Voice trình duyệt. `interview_engine.py` kiểm tra đề xuất của Gemini và trích dẫn câu trả lời. [Truy xuất CV và giới hạn](../ai/interviews.md).
 
-## Sơ đồ MVP đề xuất
+## Sơ đồ kiến trúc
 
-- Tổng thể: [PNG](diagrams/01-system.png) · [Draw.io](diagrams/01-system.drawio)
-- Xử lý phỏng vấn: [PNG](diagrams/02-processing.png) · [Draw.io](diagrams/02-processing.drawio)
-- Hosting: [PNG](diagrams/03-hosting.png) · [Draw.io](diagrams/03-hosting.drawio)
+- Xử lý phỏng vấn: [PNG sáng](diagrams/system-processing/system-processing-light.png) · [PNG tối](diagrams/system-processing/system-processing-dark.png) · [Draw.io](diagrams/system-processing/system-processing.drawio)
+- RAG và guardrails: [PNG sáng](diagrams/rag-guardrail/rag-guardrail-light.png) · [PNG tối](diagrams/rag-guardrail/rag-guardrail-dark.png) · [Draw.io](diagrams/rag-guardrail/rag-guardrail.drawio)
+- Triển khai: [PNG sáng](diagrams/deployment/deployment-light.png) · [PNG tối](diagrams/deployment/deployment-dark.png) · [Draw.io](diagrams/deployment/deployment.drawio)
 
 ## Luồng mục tiêu
 

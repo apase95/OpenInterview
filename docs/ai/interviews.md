@@ -4,7 +4,7 @@
 
 1. Đăng nhập Google để tạo tài khoản. Người vận hành cấp riêng quyền `hr` cho một campaign và `admin` theo ID đã xác minh. Không cấp quyền dựa trên đường dẫn hoặc người đăng nhập đầu tiên.
    - Avatar → **Edit profile** cho phép lưu tên hiển thị, chức danh và CV giả lập riêng. Hồ sơ chỉ lưu văn bản đã trích xuất, không lưu PDF. Chọn **Remove CV → Save changes** để xóa. Avatar lấy từ Google khi đăng nhập lại.
-   - Ở câu kỹ thuật đầu tiên, ưu tiên CV hồ sơ hiện tại, sau đó CV phòng rồi JD. Vector của CV hồ sơ không lưu vào cache phòng. Thay đổi CV không sửa câu hỏi hay báo cáo đã tạo.
+   - Trước khi bắt đầu, chọn **JD only** (mặc định), CV hồ sơ hoặc CV phòng nếu có. Không đổi nguồn giữa phiên. Nếu CV hồ sơ bị xóa trước câu kỹ thuật, hệ thống chỉ dùng JD. Vector CV hồ sơ không lưu vào cache phòng.
 2. Mở [HR](https://openinterview-three.vercel.app/hr), chọn campaign, vị trí **AI Engineer**, ngôn ngữ **Vietnamese**, nhập email đã đăng nhập. JD mẫu: `Build Python APIs, retrieve evidence with PostgreSQL and evaluate RAG.` Chọn CV mẫu hoặc bỏ trống. Chỉ dùng dữ liệu giả.
 3. Tạo phòng và chia sẻ link. Phòng mở ngay trong 7 ngày, gắn với một ID tài khoản. Có thể dùng chính tài khoản HR làm ứng viên để demo.
 4. Hoặc chọn **Request trial** trong Candidate. [Admin](https://openinterview-three.vercel.app/admin) → Requests duyệt 1–5 lượt phỏng vấn (mặc định 1), mỗi lượt là một phòng riêng có 1–30 phút (mặc định 5). Thời hạn mở phòng 1–30 ngày, mặc định 7. Đồng hồ bắt đầu khi có câu hỏi đầu tiên, không dừng khi đóng tab, không vượt thời hạn phòng. Server từ chối câu trả lời và Voice quá hạn.

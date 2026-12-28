@@ -111,7 +111,16 @@ def verify(settings, hr_token):
     assert candidate.post(timed+'/voice', json=dict(index=0, consent=True)).status_code == 410
     assert join(first).status_code == 409
     assert candidate.get('/workspace/rooms/'+first).json()['ended_at']
-    assert candidate.get(path+'/'+join(second).json()['id']).json()['deadline'] is None
+    jd_only = path+'/'+join(second).json()['id']
+    assert candidate.get(jd_only).json()['deadline'] is None
+    assert hr.get(jd_only).status_code == 404
+    with patch.object(interview_rag, 'retrieve', wraps=interview_rag.retrieve) as search:
+        for index, answer in [(0, ''), (0, 'First answer'), (1, 'Second answer')]:
+            data = dict(index=index, answer=answer, consent=True, voice=False)
+            if not answer:
+                data['cv_source'] = 'jd'
+            assert candidate.post(jd_only, json=data).raise_for_status().json()['cv_source'] == 'jd'
+        search.assert_not_called()
     draft = dict(title='AI Engineer', role_id='ai', campaign_id='scope-one', email='viewer@example.test',
                  jd='Python and PostgreSQL', language='en', cv='Built Python APIs.', synthetic=True)
     assert hr.post(path, json=draft, headers={'origin': 'https://invalid.test'}).status_code == 403
@@ -131,7 +140,10 @@ def verify(settings, hr_token):
     assert hr.get(path).json()['rooms'][0]['status'] == 'ready'
     start = dict(index=0, consent=True, voice=False, answer='')
     assert candidate.post(endpoint, json={**start, 'consent': False}).status_code == 422
-    assert candidate.post(endpoint, json=start).json()['question']
+    assert set(candidate.get(endpoint).json()['cv_sources']) == {'profile', 'room', 'jd'}
+    assert candidate.post(endpoint, json={**start, 'cv_source': 'profile'}).json()['question']
+    assert candidate.get(endpoint).json()['cv_source'] == 'profile'
+    assert candidate.post(endpoint, json={**start, 'answer': 'First', 'cv_source': 'jd'}).status_code == 409
     assert candidate.post(endpoint, json=start).status_code == 409
     assert hr.get(path).json()['rooms'][0]['status'] == 'in_progress'
     voice = endpoint+'/voice'

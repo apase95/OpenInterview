@@ -137,8 +137,9 @@ class ProviderBoundaryTests(unittest.TestCase):
                 args = stage, language, 'SQL', ['Redis'], ['SQL']
                 post.return_value = _response(json.dumps({'question': generated}))
                 self.assertNotEqual(question(*args), generated)
-                self.assertEqual(question(*args, live=True), generated)
-        self.assertEqual(post.call_count, 10)
+                expected = generated if stage in (2, 3) else question(*args)
+                self.assertEqual(question(*args, live=True), expected)
+        self.assertEqual(post.call_count, 4)
 
     def test_invalid_model_cannot_change_request_destination(self, post):
         with patch.dict('os.environ', {'GEMINI_API_KEY': 'test-key', 'GEMINI_MODEL': '../invalid?key=bad'}):

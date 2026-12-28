@@ -49,5 +49,5 @@ Thêm **Environment variables**:
 - Workflow từ chối commit cũ hoặc plan có xóa/thay thế tài nguyên. Sau apply: Render đúng SHA → `/health`, `/ready`, `/auth/me` → Vercel production → `/login` và `/api/auth/me`.
 - Đăng nhập và đăng xuất Google thủ công. HTTP 401 khi chưa đăng nhập không chứng minh OAuth hoạt động đầy đủ.
 - Nếu lỗi, kiểm tra deployment gần nhất ở từng provider. Revert bằng PR rồi phát hành lại. Không tự rollback DB, không chạy `terraform destroy`.
-- Trước khi phát hành API mới, chạy các migration còn thiếu (gồm `006_role_trials.sql`, `007_attempt_limits.sql`, `008_profile.sql`) qua `backend.auth migrate` như trên. [pgvector và cấu hình AI tùy chọn](ai/interviews.md). Kiểm tra `/hr` và `/admin` bằng tài khoản đã cấp quyền. Voice trình duyệt không sử dụng khóa LiveKit.
+- Trước khi phát hành API mới, chạy các migration còn thiếu (gồm `006_role_trials.sql`, `007_attempt_limits.sql`, `008_profile.sql`, `009_cv_source.sql`) qua `backend.auth migrate` như trên. [pgvector và cấu hình AI tùy chọn](ai/interviews.md). Kiểm tra `/hr` và `/admin` bằng tài khoản đã cấp quyền. Voice trình duyệt không sử dụng khóa LiveKit.
 - **LiveKit chưa deploy**: worker hiện chỉ dùng cho thử nghiệm local. Chưa cấp khóa Voice hoặc AI cho CI. Chỉ triển khai sau khi có Agent production kiểm tra quyền, consent và quota.
